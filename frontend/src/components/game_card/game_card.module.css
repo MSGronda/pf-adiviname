@@ -1,0 +1,73 @@
+.card {
+  position: relative;
+  width: 7rem;
+  height: 6.5rem;
+  background-color: #DC4925 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid transparent;
+}
+
+.interior {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.selected {
+  border: 3px solid #52421E;
+}
+
+.hoverable {
+  cursor: pointer;
+}
+
+.hoverable:hover {
+  outline: 3px solid rgba(82, 66, 30, 0.5);
+  outline-offset: -3px;
+}
+
+.discarded {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.active {
+  opacity: 1;
+}
+
+.voteCount {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.1rem;
+  font-weight: bold;
+  font-size: small !important;
+  background-color: white;
+  height: 1.6rem;
+  min-width: 1.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  color: #DC4925;
+}
+
+.voters {
+  font-size: 0.75rem;
+  color: #4b5563;
+  /* gray-600 */
+}
+
+.text {
+  color: white !important;
+  font-size: 0.8rem !important;
+  text-align: center;
+  padding: 0 0.5rem;
+  font-weight: bold !important;
+}
