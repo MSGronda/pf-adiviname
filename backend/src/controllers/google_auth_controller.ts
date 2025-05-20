@@ -25,23 +25,76 @@ export class GoogleAuthController {
             passport.authenticate('google', { failureRedirect: '/login' }),           // TODO: check /login
 
             (req, res) => {
-                const token = jwt.sign(
+
+                const accessToken = jwt.sign(
                     { user: req.user },
                     Environment.jwtSecret,
-                    { expiresIn: '1d' }
+                    { expiresIn: '15m' }                // 15 minutos
                 );
-                res.redirect(`${Environment.clientUrl}/api/auth/success?token=${token}`);       // TODO: check URL
+
+                const refreshToken = jwt.sign(
+                    { user: req.user },
+                    Environment.jwtSecret,
+                    { expiresIn: '7d' }                 // 7 dias
+                );
+
+                // Lo seteamos como un HTTP-only cookie
+                res.cookie('refreshToken', refreshToken, {
+                    httpOnly: true,
+                    secure: Environment.https,
+                    sameSite: 'strict',                 // Seguridad
+                    maxAge: 7 * 24 * 60 * 60 * 1000     // 7 dias
+                });
+
+                res.redirect(`${Environment.clientUrl}/api/auth/success?token=${accessToken}`);
             }
         );
 
+        //  = = = = = = =  Refresh token endpoint  = = = = = = =
+        this.router.post('/refresh-token', (req, res) => {
+            const refreshToken = req.cookies.refreshToken;
+
+            if (!refreshToken) {
+                res.status(401).json({
+                    error: 'invalid_request',
+                    error_description: 'Refresh token not found'
+                });
+                return;
+            }
+
+            try {
+                const decoded = jwt.verify(refreshToken, Environment.jwtSecret);
+
+                const accessToken = jwt.sign(
+                    { user: (decoded as any).user },
+                    Environment.jwtSecret,
+                    { expiresIn: '15m' }
+                );
+
+                res.json({ accessToken });
+            } catch (error) {
+                if (error instanceof jwt.TokenExpiredError) {
+                    res.status(401).json({
+                        error: 'expired_token',
+                        error_description: 'The refresh token has expired'
+                    });
+                } else {
+                    res.status(401).json({
+                        error: 'invalid_token',
+                        error_description: 'Invalid refresh token'
+                    });
+                }
+            }
+        });
+
         //  = = = = = = =  Log user out  = = = = = = =
-        this.router.get('/logout',
+        this.router.post('/logout',
             (req, res) => {
                 req.logout((err) => {
                     if (err) {
                         return res.status(500).json({ message: 'Error logging out' });
                     }
-                    res.clearCookie('token');
+                    res.clearCookie('refreshToken');
                     res.json({ message: 'Logged out successfully' });
                 });
             }

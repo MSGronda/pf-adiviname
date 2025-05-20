@@ -1,16 +1,17 @@
-
 import jwt from "jsonwebtoken";
 import Environment from "../environment/environment";
 import {NextFunction, Request, Response} from "express";
 
 
 // El middleware que autentica al usaurio cuando hace un pedido a un endpoint protegido
-
 function authenticateToken(req: Request, res: Response, next: NextFunction) {
     const token = req.cookies.token || req.headers.authorization?.split(' ')[1];
 
     if (!token) {
-        res.status(401).json({ message: 'Unauthorized' });
+        res.status(401).json({ 
+            error: 'invalid_request',
+            error_description: 'No token provided'
+        });
         return;
     }
 
@@ -22,7 +23,22 @@ function authenticateToken(req: Request, res: Response, next: NextFunction) {
 
         next();
     } catch (error) {
-        res.status(401).json({ message: 'Invalid token' });
+        if (error instanceof jwt.TokenExpiredError) {
+            res.status(401).json({ 
+                error: 'expired_token',
+                error_description: 'The access token has expired'
+            });
+        } else if (error instanceof jwt.JsonWebTokenError) {
+            res.status(401).json({ 
+                error: 'invalid_token',
+                error_description: 'The access token is invalid'
+            });
+        } else {
+            res.status(401).json({ 
+                error: 'invalid_token',
+                error_description: 'Authentication error'
+            });
+        }
         return;
     }
 }
