@@ -1,3 +1,4 @@
+import { GameRoomDoesNotExistException, GameRoomIsNotJoinableException, NicknameAlreadyInUseException } from '../exceptions/game_room_exceptions';
 import redis from '../redis/redis_client';
 import { generateRandomCode } from '../utils/codeUtils';
 import { generateRandomIdx } from '../utils/randomUtils';
@@ -43,12 +44,12 @@ export const validateRoom = async (code: string) => {
 
   const exists = await redis.exists(players_key)
   if (!exists) {
-    throw new Error('Game room does not exist')
+    throw new GameRoomDoesNotExistException();
   }
 
   const joinable = true // TODO, chequear estado de sala
   if (!joinable) {
-    throw new Error('Room no longer joinable')
+    throw new GameRoomIsNotJoinableException();
   }
   return;
 }
@@ -62,7 +63,7 @@ export const joinRoom = async (code: string, playerId: string, nickname: string)
   // TODO - Aseguar que se pueda acceder a la sala
   const joinable = true;
   if (!joinable) {
-    throw new Error('Room no longer joinable')
+    throw new GameRoomIsNotJoinableException();
   }
 
   // Obtener jugadores 
@@ -72,7 +73,7 @@ export const joinRoom = async (code: string, playerId: string, nickname: string)
   for (const [, playerDataStr] of Object.entries(currentPlayers)) {
     const playerData = JSON.parse(playerDataStr);
     if (playerData.nickname === nickname) {
-      throw new Error("Nickname already taken in this room");
+      throw new NicknameAlreadyInUseException();
     }
   }
 

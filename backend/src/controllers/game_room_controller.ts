@@ -26,7 +26,7 @@ export class GameRoomController {
                 await validateRoom(code);
                 res.sendStatus(200);
             } catch (err: any) {
-                res.sendStatus(400).json({error: err.message})
+                res.sendStatus(err.httpStatus).json({error: err.message})
             }
         })
 
@@ -36,7 +36,7 @@ export class GameRoomController {
                 await joinRoom(code, playerId, nickname);
                 res.sendStatus(200);
             } catch (err: any) {
-                res.status(400).json({ error: err.message });
+                res.status(err.httpStatus).json({ error: err.message }); 
             }
         });
     }
