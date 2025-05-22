@@ -20,7 +20,7 @@ export class GameRoomController {
             }
         });
 
-        this.router.post('/validate-room', async (req: Request, res: Response) => {
+        this.router.get('/validate', async (req: Request, res: Response) => {
             const { code } = req.body
             try {
                 await validateRoom(code);
