@@ -1,0 +1,13 @@
+export const WSEvents = {
+    // Client => Server
+    JOIN_ROOM: 'join_room',
+    START_GAME: 'start_game',
+    SUBMIT_CLUE: 'submit_clue',
+
+    // Server => Client
+    JOINED: 'joined',
+    USER_JOINED: 'user_joined',
+    USER_LEFT: 'user_left',
+    GAME_STARTED: 'game_started',
+    ERROR: 'error',
+}

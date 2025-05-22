@@ -5,6 +5,7 @@ import session from "express-session";
 import Environment from "./environment/environment";
 import { StatusCodes } from "http-status-codes";
 import { googleAuthController } from "./controllers/google_auth_controller";
+import { gameRoomController } from "./controllers/game_room_controller";
 import { PassportConfig } from "./auth/passport_config";
 import ExceptionHandlerMiddleware from "./middlewares/exception_handler_middleware";
 import authenticateToken from "./middlewares/auth_token_middleware";
@@ -57,6 +58,8 @@ class App {
             res.json({ user: req.user });
         });
 
+        this.app.use('/api/game-room', gameRoomController.router);
+        
         this.app.get('/health', (req, res) => {res.status(StatusCodes.OK).send()})
 
         // General exception handling (debe ser el último middleware)
