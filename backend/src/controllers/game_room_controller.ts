@@ -21,7 +21,13 @@ export class GameRoomController {
         });
 
         this.router.get('/validate', async (req: Request, res: Response) => {
-            const { code } = req.body
+            const code = req.query.code as string;
+
+            if (!code) {
+                res.sendStatus(400).json({ error: 'Missing room code' });
+                return
+            }
+
             try {
                 await validateRoom(code);
                 res.sendStatus(200);
