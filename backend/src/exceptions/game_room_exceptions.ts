@@ -15,7 +15,7 @@ export class GameRoomDoesNotExistException extends GeneralException {
 }
 
 export class GameRoomIsNotJoinableException extends GeneralException {
-    constructor(message: string = 'Game Room no longer joinable') {
+    constructor(message: string = 'game room conflict') {
         super(
             StatusCodes.CONFLICT,
             message,
@@ -28,7 +28,7 @@ export class GameRoomIsNotJoinableException extends GeneralException {
 }
 
 export class NicknameAlreadyInUseException extends GeneralException {
-    constructor(message: string = 'Nickname already taken in this room') {
+    constructor(message: string = 'nickname conflict') {
         super(
             StatusCodes.CONFLICT,
             message,

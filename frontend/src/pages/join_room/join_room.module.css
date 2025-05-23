@@ -1,0 +1,112 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    width: 100%;
+    background-image: url('/images/join_room_background2.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    padding: 20px;
+    position: relative;
+}
+
+.title {
+    font-size: 3rem !important;
+    color: white;
+    text-align: center;
+    position: absolute;
+    top: 30%;
+    transform: translateY(-50%);
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 400px;
+
+    background-color: white;
+    padding: 1rem;
+    border-radius: 1rem;
+    position: absolute;
+    top: 50%;
+
+    /* Animation */
+    opacity: 1;
+    transform: translateY(0%);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: auto;
+}
+
+.visible {
+    opacity: 1;
+    transform: translateY(0%);
+    pointer-events: auto;
+}
+
+.hiddenOut {
+    opacity: 0;
+    transform: translateY(-20%);
+    pointer-events: none;
+}
+
+.hiddenIn {
+    opacity: 0;
+    transform: translateY(20%);
+    pointer-events: none;
+}
+
+.input {
+    width: 100%;
+    padding: 1rem;
+    font-size: 1rem;
+    text-align: center;
+    letter-spacing: 0.1rem;
+    border: 2px solid black;
+    border-radius: 8px;
+    background-color: white;
+    transition: all 0.3s ease;
+}
+
+.input:focus {
+    outline: none;
+    border-color: #DC4925;
+    box-shadow: 0 0 0 3px rgba(220, 73, 37, 0.2);
+}
+
+.input::placeholder {
+    letter-spacing: normal;
+    color: #7e7e7e;
+}
+
+.error {
+    color: #d32f2f;
+    font-size: 0.875rem;
+    margin: 0;
+}
+
+.submitButton {
+    width: 100%;
+    padding: 1rem;
+    font-size: 1rem;
+    font-weight: bold;
+    color: white;
+    background-color: black;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+.submitButton:hover {
+    background-color: #DC4925;
+}
+
+.submitButton:active {
+    transform: scale(0.98);
+}

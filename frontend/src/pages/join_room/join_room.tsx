@@ -1,0 +1,117 @@
+import React, { useState } from 'react';
+import styles from './join_room.module.css';
+import { TextInput, Text, Title } from '@mantine/core';
+import { joinRoom, validateRoom } from '../../services/api/game_room_service';
+import { parseBackendError } from '../../utils/apiErrorHandling';
+
+const JoinRoom: React.FC = () => {
+    const [gameCode, setGameCode] = useState('');
+    const [error, setError] = useState('');
+    const [nickname, setNickname] = useState('');
+    const [roomValidated, setRoomValidated] = useState(false);
+    const [isAnimating, setIsAnimating] = useState(false);
+
+    const handleValidationSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!/^[a-zA-Z0-9]{6}$/.test(gameCode)) {
+            setError('Código tiene que ser 6 letras o digitos');
+            return;
+        }
+
+        try {
+            const response = await validateRoom(gameCode);
+            setIsAnimating(true);
+            // Wait for animation to complete before showing nickname form
+            setTimeout(() => {
+                setRoomValidated(true);
+                setIsAnimating(false);
+            }, 300);
+        } catch (error: any) {
+            const status = error.response?.status;
+            if (status === 404) {
+                setError('La sala no existe');
+            } else if (status === 409) {
+                setError('La sala existe pero no se puede unir en este momento');
+            } else {
+                setError('Error al validar la sala');
+            }
+        }
+    };
+
+    const handleNicknameSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (nickname.trim().length === 0) {
+            setError('El apodo no puede estar vacío');
+            return;
+        }
+
+        try {
+            const user_id = crypto.randomUUID();
+            await joinRoom(gameCode, user_id, nickname)
+            console.log('joined room')
+            // TODO: redirect to room
+        } catch (error: any) {
+            const { error: code, error_description } = parseBackendError(error);
+
+            switch (code) {
+                case 'nickname conflict':
+                  setError('Ese apodo ya está en uso en esta sala');
+                  break;
+                case 'game room conflict':
+                  setError('La sala ya no está disponible para unirse');
+                  break;
+                default:
+                  setError(error_description || 'Unkown error');
+              }
+        }
+    }
+
+    return (
+        <div className={styles.container}>
+            <Title className={styles.title}>Adiviname!</Title>
+            <form 
+                onSubmit={handleValidationSubmit} 
+                className={`${styles.form} ${roomValidated ? styles.hiddenOut : styles.visible}`}
+                style={{ display: roomValidated ? 'none' : 'flex' }}
+            >
+                <input
+                    type="text"
+                    value={gameCode}
+                    onChange={(e) => {
+                        setGameCode(e.target.value.toUpperCase());
+                        setError('');
+                    }}
+                    placeholder="Código de la sala"
+                    className={styles.input}
+                    maxLength={6}
+                />
+                {error && <p className={styles.error}>{error}</p>}
+                <button type="submit" className={styles.submitButton}>
+                    Entrar
+                </button>
+            </form>
+            <form 
+                onSubmit={handleNicknameSubmit} 
+                className={`${styles.form} ${roomValidated ? styles.visible : styles.hiddenIn}`}
+                style={{ display: !roomValidated ? 'none' : 'flex' }}
+            >
+                <input
+                    type="text"
+                    value={nickname}
+                    onChange={(e) => {
+                        setNickname(e.target.value);
+                        setError('');
+                    }}
+                    placeholder="Tu apodo"
+                    className={styles.input}
+                />
+                {error && <p className={styles.error}>{error}</p>}
+                <button type="submit" className={styles.submitButton}>
+                    Unirse
+                </button>
+            </form>
+        </div>
+    );
+};
+
+export default JoinRoom;
