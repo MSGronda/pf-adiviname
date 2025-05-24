@@ -9,7 +9,6 @@ import { gameRoomController } from "./controllers/game_room_controller";
 import { PassportConfig } from "./auth/passport_config";
 import ExceptionHandlerMiddleware from "./middlewares/exception_handler_middleware";
 import authenticateToken from "./middlewares/auth_token_middleware";
-import jwt from "jsonwebtoken";
 
 class App {
     private readonly app: express.Express;
@@ -54,12 +53,7 @@ class App {
     private setRoutes() {
         this.app.use('/api/auth', googleAuthController.router);
 
-        this.app.get("/api/user", authenticateToken, (req, res) => {
-            res.json({ user: req.user });
-        });
-
         this.app.use('/api/game-room', gameRoomController.router);
-        
         this.app.get('/health', (req, res) => {res.status(StatusCodes.OK).send()})
 
         // General exception handling (debe ser el último middleware)

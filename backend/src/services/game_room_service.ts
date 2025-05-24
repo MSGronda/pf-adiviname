@@ -1,5 +1,5 @@
 import { GameRoomDoesNotExistException, GameRoomIsNotJoinableException, NicknameAlreadyInUseException } from '../exceptions/game_room_exceptions';
-import redis from '../redis/redis_client';
+import redis from '../database/redis_client';
 import { generateRandomCode } from '../utils/codeUtils';
 import { generateRandomIdx } from '../utils/randomUtils';
 

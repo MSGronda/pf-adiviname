@@ -7,8 +7,23 @@ const Environment = {
     clientUrl: process.env.CLIENT_URL,
     jwtSecret: process.env.JWT_SECRET || 'default_secret',
     https: process.env.NODE_ENV === 'production',
-    googleClientId: process.env.GOOGLE_CLIENT_ID || '',
-    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+    googleAuth: {
+        clientId: process.env.GOOGLE_CLIENT_ID || '',
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+    },
+    postgres: {
+        host: process.env.PG_HOST || "",
+        port: parseInt(process.env.PG_PORT || '5432'),
+        db_name: process.env.PG_DB_NAME || "",
+        user: process.env.PG_USER || "",
+        password: process.env.PG_PASSWORD || "",
+        maxClients: parseInt(process.env.PG_MAX_CLIENTS || '20') ,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 2000
+    },
+    redis: {
+        port: parseInt(process.env.REDIS_PORT || '6379'),
+    }
 }
 
 export default Environment;

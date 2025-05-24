@@ -1,5 +1,5 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
-import redis from '../redis/redis_client';
+import redis from '../database/redis_client';
 import { ACTIVE_ROOM_CODES } from '../services/game_room_service';
 import { Room } from './room';
 import { WSEvents } from './wsEvents';

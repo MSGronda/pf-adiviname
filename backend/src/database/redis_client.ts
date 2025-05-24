@@ -1,6 +1,8 @@
 import Redis from 'ioredis';
+import Environment from "../environment/environment";
 
-const redis = new Redis(); // defaults to localhost:6379
+
+const redis = new Redis(Environment.redis.port); // defaults to localhost:6379
 
 redis.on('connect', () => {
   console.log('✅ Redis connected');
