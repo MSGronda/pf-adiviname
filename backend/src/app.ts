@@ -54,6 +54,7 @@ class App {
         this.app.use('/api/auth', googleAuthController.router);
 
         this.app.use('/api/game-room', gameRoomController.router);
+
         this.app.get('/health', (req, res) => {res.status(StatusCodes.OK).send()})
 
         // General exception handling (debe ser el último middleware)

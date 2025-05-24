@@ -1,109 +1,125 @@
 import { GameRoomDoesNotExistException, GameRoomIsNotJoinableException, NicknameAlreadyInUseException } from '../exceptions/game_room_exceptions';
 import redis from '../database/redis_client';
-import { generateRandomCode } from '../utils/codeUtils';
-import { generateRandomIdx } from '../utils/randomUtils';
+import logger from '../logger/logger';
 
 const PREFIX = 'room:';
 const META = 'meta';
 const PLAYERS = 'players'
 export const ACTIVE_ROOM_CODES = 'activeRoomCodes'
 
-export const createRoom = async (code: string, creatorId: string, username: string) => {
-  const secret_card_id = generateRandomIdx();
+export class GameRoomService {
+    private logger= logger.child({ label: this.constructor.name });
 
-  const meta_key = `${PREFIX}${code}:${META}`;
-  const meta_set_exists = await redis.exists(meta_key);
-  if (meta_set_exists) throw new Error('Room Meta Set already exists');
+    private generateRandomIdx(): string {
+        const letters = ['A', 'B', 'C', 'D'];
+        const numbers = ['1', '2', '3', '4'];
 
-  const players_key = `${PREFIX}${code}:${PLAYERS}`;
-  const players_set_exists = await redis.exists(players_key);
-  if (players_set_exists) throw new Error('Room Players Set already exists');
+        const randomLetter = letters[Math.floor(Math.random() * letters.length)];
+        const randomNumber = numbers[Math.floor(Math.random() * numbers.length)];
 
-  await redis.hset(meta_key, {
-    admin_id: creatorId,
-    secret_key: secret_card_id
-    // players: JSON.stringify([creatorId]),
-    // status: 'waiting',
-  });
+        return `${randomLetter}${randomNumber}`;
+    }
+    public async createRoom(code: string, creatorId: string, username: string): Promise<string> {
+        const secret_card_id = this.generateRandomIdx();
 
-  // llenar players set
-  const player_data = {
-    username,
-    isAdmin: true
-  }
-  await redis.hset(players_key, creatorId, JSON.stringify(player_data))
+        const meta_key = `${PREFIX}${code}:${META}`;
+        const meta_set_exists = await redis.exists(meta_key);
+        if (meta_set_exists) {
+            throw new Error('Room Meta Set already exists');
+        }
 
-  // TODO llenar otros sets, ya cargar cartas, pistas etc.
+        const players_key = `${PREFIX}${code}:${PLAYERS}`;
+        const players_set_exists = await redis.exists(players_key);
+        if (players_set_exists) {
+            throw new Error('Room Players Set already exists');
+        }
 
-  return code;
-};
+        await redis.hset(meta_key, {
+            admin_id: creatorId,
+            secret_key: secret_card_id
+        });
 
-// Checks that room is valid and joinable
-export const validateRoom = async (code: string) => {
-  const players_key = `${PREFIX}${code}:${PLAYERS}`;
+        const player_data = {
+            username,
+            isAdmin: true
+        }
+        await redis.hset(players_key, creatorId, JSON.stringify(player_data));
 
-  const exists = await redis.exists(players_key)
-  if (!exists) {
-    throw new GameRoomDoesNotExistException();
-  }
+        this.logger.info(`Created new room. [code=${code}, creatorId=${creatorId}]`);
 
-  const joinable = true // TODO, chequear estado de sala
-  if (!joinable) {
-    throw new GameRoomIsNotJoinableException();
-  }
-  return;
+        return code;
+    }
+
+    public async validateRoom(code: string): Promise<void> {
+        const players_key = `${PREFIX}${code}:${PLAYERS}`;
+
+        const exists = await redis.exists(players_key)
+        if (!exists) {
+            throw new GameRoomDoesNotExistException();
+        }
+
+        const joinable = true // TODO, chequear estado de sala
+        if (!joinable) {
+            throw new GameRoomIsNotJoinableException();
+        }
+    }
+
+    public async joinRoom(code: string, playerId: string, nickname: string): Promise<void> {
+        const players_key = `${PREFIX}${code}:${PLAYERS}`;
+        const players_set_exists = await redis.exists(players_key);
+        if (!players_set_exists){
+            throw new Error('Room Players Set doesn\'t exist');
+        }
+
+        const joinable = true;
+        if (!joinable) {
+            throw new GameRoomIsNotJoinableException();
+        }
+
+        const currentPlayers = await redis.hgetall(players_key);
+
+        for (const [, playerDataStr] of Object.entries(currentPlayers)) {
+            const playerData = JSON.parse(playerDataStr);
+            if (playerData.nickname === nickname) {
+                throw new NicknameAlreadyInUseException();
+            }
+        }
+
+        const player_data = {
+            nickname,
+            isAdmin: false
+        }
+        await redis.hset(players_key, playerId, JSON.stringify(player_data));
+
+      this.logger.info(`Player joined room. [playerId=${playerId}, code=${code}]`);
+
+    }
+
+    private generateRandomCode(length = 6): string {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let result = '';
+        for (let i = 0; i < length; i++) {
+          result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return result;
+    }
+
+    public async generateUniqueRoomCode(length = 6, maxAttempts = 10): Promise<string> {
+        for (let i = 0; i < maxAttempts; i++) {
+            const code = this.generateRandomCode(length);
+            const exists = await redis.sismember(ACTIVE_ROOM_CODES, code);
+            if (!exists) {
+                await redis.sadd(ACTIVE_ROOM_CODES, code);
+
+              this.logger.info(`Created new room code. [code=${code}]`);
+
+                return code;
+            }
+        }
+        throw new Error('Failed to generate a unique room code after multiple attempts');
+    }
 }
 
-export const joinRoom = async (code: string, playerId: string, nickname: string) => {
-  // Chequear que set exista
-  const players_key = `${PREFIX}${code}:${PLAYERS}`;
-  const players_set_exists = await redis.exists(players_key);
-  if (!players_set_exists) throw new Error('Room Players Set doesn\'t exist');
-
-  // TODO - Aseguar que se pueda acceder a la sala
-  const joinable = true;
-  if (!joinable) {
-    throw new GameRoomIsNotJoinableException();
-  }
-
-  // Obtener jugadores 
-  const currentPlayers = await redis.hgetall(players_key);
-
-  // Asegurar nombre unico
-  for (const [, playerDataStr] of Object.entries(currentPlayers)) {
-    const playerData = JSON.parse(playerDataStr);
-    if (playerData.nickname === nickname) {
-      throw new NicknameAlreadyInUseException();
-    }
-  }
-
-  // Cargar jugador
-  const player_data = {
-    nickname,
-    isAdmin: false
-  }
-  await redis.hset(players_key, playerId, JSON.stringify(player_data));
-
-  // const key = `${PREFIX}${code}:state`;
-  // const state = await redis.hgetall(key);
-  // if (!state) throw new Error('Room not found');
-
-  // const players = JSON.parse(state.players || '[]');
-  // players.push(playerId);
-  // await redis.hset(key, 'players', JSON.stringify(players));
-};
-
-
-export async function generateUniqueRoomCode(length = 6, maxAttempts = 10): Promise<string> {
-  for (let i = 0; i < maxAttempts; i++) {
-    const code = generateRandomCode(length);
-    const exists = await redis.sismember(ACTIVE_ROOM_CODES, code);
-    if (!exists) {
-      await redis.sadd(ACTIVE_ROOM_CODES, code);
-      return code;
-    }
-  }
-  throw new Error('Failed to generate a unique room code after multiple attempts');
-}
+export const gameRoomService = new GameRoomService();
 
 

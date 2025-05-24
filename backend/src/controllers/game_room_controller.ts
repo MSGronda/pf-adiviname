@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { createRoom, generateUniqueRoomCode, joinRoom, validateRoom } from '../services/game_room_service';
+import {gameRoomService} from "../services/game_room_service";
 
 export class GameRoomController {
     public router: Router = Router()
@@ -12,8 +12,8 @@ export class GameRoomController {
         this.router.post('/create', async (req: Request, res: Response) => {
             const { creatorId, username } = req.body;
             try {
-                const code = await generateUniqueRoomCode();
-                const roomCode = await createRoom(code, creatorId, username);
+                const code = await gameRoomService.generateUniqueRoomCode();
+                const roomCode = await gameRoomService.createRoom(code, creatorId, username);
                 res.status(201).json({ roomCode });
             } catch (err: any) {
                 res.status(400).json({ error: err.message });
@@ -29,7 +29,7 @@ export class GameRoomController {
             }
 
             try {
-                await validateRoom(code);
+                await gameRoomService.validateRoom(code);
                 res.sendStatus(200);
             } catch (err: any) {
                 res.sendStatus(err.httpStatus).json({error: err.message})
@@ -39,7 +39,7 @@ export class GameRoomController {
         this.router.post('/join', async (req: Request, res: Response) => {
             const { code, playerId, nickname } = req.body;
             try {
-                await joinRoom(code, playerId, nickname);
+                await gameRoomService.joinRoom(code, playerId, nickname);
                 res.sendStatus(200);
             } catch (err: any) {
                 res.status(err.httpStatus).json({ error: err.message }); 
