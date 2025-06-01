@@ -1,6 +1,19 @@
 import GeneralException from "./general_exception";
 import { StatusCodes } from "http-status-codes";
 
+export class FailedToCreateRoomException extends GeneralException {
+    constructor(message: string = 'Couldn\'t create game room') {
+        super(
+            StatusCodes.CONFLICT,
+            message,
+            {
+                error: 'could not create game room',
+                error_description: message
+            }
+        );
+    }
+}
+
 export class GameRoomDoesNotExistException extends GeneralException {
     constructor(message: string = 'Game room does not exist') {
         super(

@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import {gameRoomService} from "../services/game_room_service";
+import authenticateToken from '../middlewares/auth_token_middleware';
+import { User } from '../models/users';
 
 export class GameRoomController {
     public router: Router = Router()
@@ -9,41 +11,35 @@ export class GameRoomController {
     }
 
     public init(): void {
-        this.router.post('/create', async (req: Request, res: Response) => {
-            const { creatorId, username } = req.body;
-            try {
-                const code = await gameRoomService.generateUniqueRoomCode();
-                const roomCode = await gameRoomService.createRoom(code, creatorId, username);
-                res.status(201).json({ roomCode });
-            } catch (err: any) {
-                res.status(400).json({ error: err.message });
-            }
+
+        this.router.post('/', 
+            authenticateToken,      // Tiene que ser un usuario autenticado para hacer esto.
+            async (req: Request, res: Response) => {
+            
+            // Extraemos el user data directamente del token
+            const creator = req.user as User;
+
+            const roomCode = await gameRoomService.createRoom(creator.username);
+
+            res.status(201).json({ roomCode });
+
         });
 
-        this.router.get('/validate', async (req: Request, res: Response) => {
-            const code = req.query.code as string;
+        this.router.get('/:code', async (req: Request, res: Response) => {
+            const { code } = req.params;
 
-            if (!code) {
-                res.sendStatus(400).json({ error: 'Missing room code' });
-                return
-            }
+            const roomInfo = await gameRoomService.getRoom(code);
 
-            try {
-                await gameRoomService.validateRoom(code);
-                res.sendStatus(200);
-            } catch (err: any) {
-                res.sendStatus(err.httpStatus).json({error: err.message})
-            }
+            res.status(200).json({ roomInfo });
         })
 
-        this.router.post('/join', async (req: Request, res: Response) => {
-            const { code, playerId, nickname } = req.body;
-            try {
-                await gameRoomService.joinRoom(code, playerId, nickname);
-                res.sendStatus(200);
-            } catch (err: any) {
-                res.status(err.httpStatus).json({ error: err.message }); 
-            }
+        this.router.post('/:code/players', async (req: Request, res: Response) => {
+            const { code } = req.params;
+            const { nickname } = req.body;
+ 
+            await gameRoomService.joinRoom(code, nickname);
+
+            res.status(200).json({ message: "Successfully joined room" });
         });
     }
 }

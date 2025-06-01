@@ -18,14 +18,17 @@ const ExceptionHandlerMiddleware = (error: Error, request: Request, response: Re
     }
 
     // Cualquier otra exception
-    response.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
-        error: {
-            request_id: request.headers.requestId,
-            status_code: StatusCodes.INTERNAL_SERVER_ERROR,
-            message: 'Internal server error',
-            error: 'internal_server_error'
-        }
-    });
+    if (error instanceof Error) {
+        response.status(StatusCodes.INTERNAL_SERVER_ERROR).json({
+            error: {
+                request_id: request.headers.requestId,
+                status_code: StatusCodes.INTERNAL_SERVER_ERROR,
+                message: "Internal server error",
+                error: "internal_server_error"
+            }
+        });
+        return;
+    }
 }
 
 export default ExceptionHandlerMiddleware;

@@ -7,6 +7,7 @@ const Environment = {
     clientUrl: process.env.CLIENT_URL,
     jwtSecret: process.env.JWT_SECRET || 'default_secret',
     https: process.env.NODE_ENV === 'production',
+    testing: process.env.NODE_ENV === 'production',
     googleAuth: {
         clientId: process.env.GOOGLE_CLIENT_ID || '',
         clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',

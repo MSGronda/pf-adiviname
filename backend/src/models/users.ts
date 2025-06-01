@@ -1,9 +1,9 @@
 // = = = = =  User que usa Express y Passport  = = = = =
 export interface UserProfile {
     googleId: string;
-    displayName: string;
+    username: string;
     email: string;
-    photo: string;
+    photourl: string;
 }
 declare global {
     namespace Express {

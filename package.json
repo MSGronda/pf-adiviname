@@ -4,5 +4,10 @@
     "@emotion/styled": "^11.14.0",
     "@mantine/core": "^8.0.1",
     "@mantine/hooks": "^8.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.8.3"
   }
 }

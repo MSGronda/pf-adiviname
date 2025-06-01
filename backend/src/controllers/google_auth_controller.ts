@@ -29,7 +29,7 @@ export class GoogleAuthController {
                 const accessToken = jwt.sign(
                     { user: req.user },
                     Environment.jwtSecret,
-                    { expiresIn: '15m' }                // 15 minutos
+                    { expiresIn: Environment.testing ? '30d' :  '15min' }    // 15 minutos (30d si estamos en testing asi no rompe las pelotas)
                 );
 
                 const refreshToken = jwt.sign(

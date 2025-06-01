@@ -4,7 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn src/server.ts",
+    "dev": "ts-node-dev --respawn --inspect=9229 src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js"
   },
