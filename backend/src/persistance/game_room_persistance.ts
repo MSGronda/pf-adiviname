@@ -91,6 +91,8 @@ export class GameRoomPersistence{
         if(metaErrors || !meta || Object.keys(meta).length === 0 || playerErrors || !players || Object.keys(players).length === 0) {
             throw new GameRoomDoesNotExistException();
         }      
+
+        // TODO: Check if room is joinable
     
         return {
             metaInfo: meta as GameRoomMetaInfo,
