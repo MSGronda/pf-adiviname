@@ -4,6 +4,7 @@ import {
     FailedToCreateRoomException,
     GameRoomDoesNotExistException,
     GameRoomIsNotJoinableException,
+    InvalidJoinGameTokenException,
     NicknameAlreadyInUseException
 } from "../exceptions/game_room_exceptions";
 import { GameRoom, GameRoomMetaInfo, GameRoomPlayer, GameRoomUserType } from "../models/game_room";
@@ -131,6 +132,18 @@ export class GameRoomPersistence{
                 break;
             default:
                 throw new Error("Unexpected result from room join operation");
+        }
+    }
+
+    public async storeSession(sessionId: string) {
+        await redis.set(`session:${sessionId}`, 'valid', 'EX', 300); // 5 min TTL
+    }
+
+    public async validateSession(sessionId: string): Promise<void> {
+        const session = await redis.getdel(`session:${sessionId}`); // For atomicity, automatically deletes if success
+        if (!session || session != 'valid') {
+            this.logger.warn(`Invalid or reused sessionId: ${sessionId}`);
+            throw new InvalidJoinGameTokenException();
         }
     }
 

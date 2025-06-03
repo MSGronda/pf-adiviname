@@ -3,7 +3,7 @@ import redis from '../database/redis_client';
 import { Room } from './room';
 import { WSEvents } from './wsEvents';
 import { gameRoomService } from '../services/game_room_service';
-import { GameRoomDoesNotExistException } from '../exceptions/game_room_exceptions';
+import { GameRoomDoesNotExistException, InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 
 const activeRooms = new Map<string, Room>();
 const socketToRoom = new Map<string, Room>(); // Used for when a socket disconnects, obtain the room eficiently
@@ -12,8 +12,14 @@ export const setupWebSocket = (io: SocketIOServer) => {
   io.on('connection', (socket: Socket) => {
     console.log('Client connected');
 
-    socket.on(WSEvents.JOIN_ROOM, async ({ roomCode, nickname }) => {
+    socket.on(WSEvents.JOIN_ROOM, async ({ token }) => {
       try {
+        // verrfy token
+        const { roomCode, nickname, sessionId } = gameRoomService.verifyJoinGameToken(token);
+
+        // validate session
+        await gameRoomService.validateSession(sessionId);
+
         // Will throw error if room does not exist or is not joinable etc.
         const roomInfo = await gameRoomService.getRoom(roomCode);
 
@@ -35,6 +41,8 @@ export const setupWebSocket = (io: SocketIOServer) => {
       } catch (error) {
         if (error instanceof GameRoomDoesNotExistException) {
           socket.emit(WSEvents.ERROR, { message: 'Invalid or expired room code' });
+        } else if( error instanceof InvalidJoinGameTokenException){
+          socket.emit(WSEvents.ERROR, {message: 'Invalid join token'})
         } // TODO: else if (error instanceof GameRoomNotJoinableException) o algo asi
         else {
           console.error('Unexpected error on join:', error);

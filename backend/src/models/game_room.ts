@@ -17,3 +17,9 @@ export interface GameRoom {
     metaInfo: GameRoomMetaInfo;
     players: GameRoomPlayer[]
 }
+
+export interface JoinGameToken {
+    roomCode: string;
+    nickname: string;
+    sessionId: string;
+}

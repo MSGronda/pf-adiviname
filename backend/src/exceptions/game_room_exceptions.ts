@@ -53,3 +53,15 @@ export class NicknameAlreadyInUseException extends GeneralException {
     }
 }
 
+export class InvalidJoinGameTokenException extends GeneralException {
+    constructor(message: string = 'invalid join game token') {
+        super(
+            StatusCodes.UNAUTHORIZED,
+            message,
+            {
+                error: 'invalid join game token',
+                error_description: message
+            }
+        )
+    }
+}

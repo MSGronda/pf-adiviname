@@ -19,9 +19,10 @@ export class GameRoomController {
             // Extraemos el user data directamente del token
             const creator = req.user as User;
 
-            const roomCode = await gameRoomService.createRoom(creator.username);
+            // Crea un token para que el admin se pueda conectar al ws
+            const { code, token }  = await gameRoomService.createRoom(creator.username);
 
-            res.status(201).json({ roomCode });
+            res.status(201).json({ code, token });
 
         });
 
@@ -37,9 +38,12 @@ export class GameRoomController {
             const { code } = req.params;
             const { nickname } = req.body;
  
-            await gameRoomService.joinRoom(code, nickname);
+            const { token } = await gameRoomService.joinRoom(code, nickname);
 
-            res.status(200).json({ message: "Successfully joined room" });
+            res.status(200).json({ 
+                message: "Successfully joined room",
+                token
+            });
         });
     }
 }
