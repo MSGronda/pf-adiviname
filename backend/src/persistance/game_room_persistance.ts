@@ -62,7 +62,7 @@ export class GameRoomPersistence{
             
             if(!results || results.some(([error, result]) => error || result as number == 0)){
                 creationAttempts++;
-                this.logger.debug("Unable to create room. Trying again... [code=${code}, creatorId=${creatorId}]")
+                this.logger.debug(`Unable to create room. Trying again... [code=${code}, creatorId=${username}]`)
             }
             else {
                 this.logger.info(`Created new room. [code=${code}, creator=${username}]`);

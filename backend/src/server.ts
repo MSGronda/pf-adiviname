@@ -2,7 +2,7 @@ import Environment from './environment/environment'
 import appInstance from "./app";
 import http, { Server } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
-import { setupWebSocket } from './web-socket/web_socket_handler';
+import { WebSocketHandler } from './web-socket/web_socket_handler';
 
 const app = appInstance.getApp();
 const server = http.createServer(app);
@@ -15,7 +15,8 @@ const io = new SocketIOServer(server, {
     }
 });
 
-setupWebSocket(io);
+const wsHandler = new WebSocketHandler(io);
+wsHandler.initialize();
 
 
 server.listen(Environment.port, () => {
