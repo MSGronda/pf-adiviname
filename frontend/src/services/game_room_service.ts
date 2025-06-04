@@ -1,34 +1,36 @@
-import axios from 'axios';
-import { API_URL } from './api';
+import { BaseApiService } from './base_api_service';
+import type { GameRoomDTO, GameRoomJoinDTO } from './dtos/game_room_dtos';
 
-const API_ENDPOINT = 'game-room'
+const GAME_ROOM_API_ENDPOINT = 'game-room'
 
-export class GameRoomService {
-  public async validateRoom(code: string) {
+export class GameRoomService extends BaseApiService {
+  public static async getRoom(code: string) {
+      try {
+          const response = await this.fetchWithoutAuth<GameRoomDTO>(
+            `${GAME_ROOM_API_ENDPOINT}/${code}`, 
+            { method: "GET" }
+          );
+
+          return response.data;
+
+      } catch (error: any) {
+        // Re-throw to handle in component
+        throw error;
+      }
+  };
+
+  public static async joinRoom(code: string, nickname: string) {
     try {
-      const response = await axios.get(`${API_URL}/${API_ENDPOINT}/${code}`, {
-        params: { code },
-      });
-      return response.data;
+        const response = await this.fetchWithoutAuth<GameRoomJoinDTO>(
+          `${GAME_ROOM_API_ENDPOINT}/${code}/players`, 
+          { method: "POST", params: { code }, data: { nickname } }
+        );
+
+        return response.data;
+
     } catch (error: any) {
       // Re-throw to handle in component
       throw error;
     }
-  };
-
-  public async joinRoom(code: string, nickname: string) {
-    try {
-      const response = await axios.post(`${API_URL}/${API_ENDPOINT}/${code}/players`, {
-        nickname
-      })
-      return response.data;
-    } catch (error: any) {
-      // TODO esta bien esto??
-      throw error;
-    }
   }
 }
-
-export const gameRoomService = new GameRoomService();
-
-

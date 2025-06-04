@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import styles from './join_room.module.css';
-import { TextInput, Text, Title } from '@mantine/core';
-import { gameRoomService } from '../../services/game_room_service';
+import { Title } from '@mantine/core';
 import { parseBackendError } from '../../utils/apiErrorHandling';
 import { useNavigate } from 'react-router-dom';
+import { GameRoomService } from '../../services/game_room_service';
 
 const JoinRoom: React.FC = () => {
     const navigate = useNavigate();
@@ -21,7 +21,9 @@ const JoinRoom: React.FC = () => {
         }
 
         try {
-            const response = await gameRoomService.validateRoom(gameCode);
+            
+            const response = await GameRoomService.getRoom(gameCode);
+
             setIsAnimating(true);
             // Wait for animation to complete before showing nickname form
             setTimeout(() => {
@@ -48,7 +50,7 @@ const JoinRoom: React.FC = () => {
         }
 
         try {
-            const response = await gameRoomService.joinRoom(gameCode, nickname)
+            const response = await GameRoomService.joinRoom(gameCode, nickname)
             console.log(response)
             // Se guarda en session storage el token para conectarse a ws
             sessionStorage.setItem('JoinToken', response.token)
