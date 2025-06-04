@@ -12,7 +12,8 @@ const io = new SocketIOServer(server, {
         origin: Environment.clientUrl,
         methods: ["GET", "POST"],
         credentials: true
-    }
+    },
+    path: '/ws'
 });
 
 const wsHandler = new WebSocketHandler(io);

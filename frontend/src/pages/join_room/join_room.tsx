@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import styles from './join_room.module.css';
 import { TextInput, Text, Title } from '@mantine/core';
-import { joinRoom, validateRoom } from '../../services/api/game_room_service';
+import { gameRoomService } from '../../services/game_room_service';
 import { parseBackendError } from '../../utils/apiErrorHandling';
+import { useNavigate } from 'react-router-dom';
 
 const JoinRoom: React.FC = () => {
+    const navigate = useNavigate();
     const [gameCode, setGameCode] = useState('');
     const [error, setError] = useState('');
     const [nickname, setNickname] = useState('');
@@ -19,7 +21,7 @@ const JoinRoom: React.FC = () => {
         }
 
         try {
-            const response = await validateRoom(gameCode);
+            const response = await gameRoomService.validateRoom(gameCode);
             setIsAnimating(true);
             // Wait for animation to complete before showing nickname form
             setTimeout(() => {
@@ -46,13 +48,14 @@ const JoinRoom: React.FC = () => {
         }
 
         try {
-            const user_id = crypto.randomUUID();
-            await joinRoom(gameCode, user_id, nickname)
-            console.log('joined room')
-            // TODO: redirect to room
+            const response = await gameRoomService.joinRoom(gameCode, nickname)
+            console.log(response)
+            // Se guarda en session storage el token para conectarse a ws
+            sessionStorage.setItem('JoinToken', response.token)
+            navigate(`/game/${gameCode}`)
         } catch (error: any) {
             const { error: code, error_description } = parseBackendError(error);
-
+            console.log(error)
             switch (code) {
                 case 'nickname conflict':
                   setError('Ese apodo ya está en uso en esta sala');

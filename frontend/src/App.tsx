@@ -1,6 +1,8 @@
 import './App.css'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import JoinRoom from './pages/join_room/join_room';
+import GameRoom from './pages/game_room/game_room';
+import { SocketProvider } from './web_sockets/socketProvider';
 
 
 // const mockData: CardData[] = [
@@ -35,17 +37,20 @@ function App() {
   //     return newSet;
   //   });
 
-    // 2. Send vote via WebSocket
-    // TODO
+  // 2. Send vote via WebSocket
+  // TODO
   // };
 
   return (
-    <Router>
-      <Routes>
-        {/* <Route path='/' element{<Landing/>}/> */}
-        <Route path='/join' element={<JoinRoom/>}/>
-      </Routes>
-    </Router>
+    <SocketProvider>
+      <Router>
+        <Routes>
+          {/* <Route path='/' element={<Landing/>}/> */}
+          <Route path='/join' element={<JoinRoom />} />
+          <Route path='/game/:code' element={<GameRoom />} />
+        </Routes>
+      </Router>
+    </SocketProvider>
   )
 }
 
