@@ -1,6 +1,6 @@
 import logger from '../logger/logger';
 import { GameRoom, JoinGameToken } from '../models/game_room';
-import {gameRoomPersistence} from "../persistance/game_room_persistance";
+import {gameRoomPersistence} from "../persistence/game_room_persistence";
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import Environment from '../environment/environment';

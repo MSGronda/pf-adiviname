@@ -1,4 +1,4 @@
-import {userPersistence} from "../persistance/user_persistence";
+import {userPersistence} from "../persistence/user_persistence";
 import {User} from "../models/users";
 
 

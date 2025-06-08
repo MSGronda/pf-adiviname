@@ -12,6 +12,9 @@ const Environment = {
         clientId: process.env.GOOGLE_CLIENT_ID || '',
         clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
     },
+    gemini: {
+        apiKey: process.env.GEMINI_API_KEY || '',
+    },
     postgres: {
         host: process.env.PG_HOST || "",
         port: parseInt(process.env.PG_PORT || '5432'),

@@ -6,6 +6,7 @@ import Environment from "./environment/environment";
 import { StatusCodes } from "http-status-codes";
 import { googleAuthController } from "./controllers/google_auth_controller";
 import { gameRoomController } from "./controllers/game_room_controller";
+import { geminiController } from "./controllers/gemini_controller";
 import { PassportConfig } from "./auth/passport_config";
 import ExceptionHandlerMiddleware from "./middlewares/exception_handler_middleware";
 import authenticateToken from "./middlewares/auth_token_middleware";
@@ -55,6 +56,8 @@ class App {
         this.app.use('/api/auth', googleAuthController.router);
 
         this.app.use('/api/game-room', gameRoomController.router);
+
+        this.app.use('/api/gemini', geminiController.router);
 
         this.app.get('/health', (req, res) => {res.status(StatusCodes.OK).send()})
 

@@ -6,7 +6,7 @@ import * as path from 'path';
 
 export class PostgresDatabaseManager {
     // Maneja la conexiona a la DB de Postgres.
-    // Todos los persistance que requieran comunicarse con la DB usan esto.
+    // Todos los persistence que requieran comunicarse con la DB usan esto.
 
     private static instance: PostgresDatabaseManager;       // Singleton
     private pool: Pool;
