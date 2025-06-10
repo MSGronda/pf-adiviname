@@ -16,7 +16,7 @@ export class GameRoomService {
     public async createRoom(username: string): Promise<{ code: string; token: string }> {
         const code = await gameRoomPersistence.createRoom(username);
          
-        const { token, sessionId } = this.createJoinGameToken(code, username)
+        const { token, sessionId } = this.createJoinGameToken(code, username, true);
         await this.storeSession(sessionId);
 
         return { code, token }
@@ -30,7 +30,7 @@ export class GameRoomService {
         await gameRoomPersistence.joinRoom(code, nickname);
         
         // Creates the token for the ws connection, sessionId as nonce
-        const { token, sessionId } = this.createJoinGameToken(code, nickname);
+        const { token, sessionId } = this.createJoinGameToken(code, nickname, false);
         await this.storeSession(sessionId);
         
         return { token };
@@ -40,9 +40,9 @@ export class GameRoomService {
         await gameRoomPersistence.storeSession(sessionId);
     }
 
-    private createJoinGameToken(roomCode: string, nickname: string): { token: string, sessionId: string } {
+    private createJoinGameToken(roomCode: string, nickname: string, isAdmin: boolean): { token: string, sessionId: string } {
         const sessionId = uuidv4(); // nonce
-        const payload: JoinGameToken = { roomCode, nickname, sessionId };
+        const payload: JoinGameToken = { roomCode, nickname, sessionId, isAdmin };
 
         const token = jwt.sign(payload, JWT_SECRET, {
             expiresIn: JWT_EXPIRES_IN,

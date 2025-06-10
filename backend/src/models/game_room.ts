@@ -22,4 +22,5 @@ export interface JoinGameToken {
     roomCode: string;
     nickname: string;
     sessionId: string;
+    isAdmin: boolean;
 }

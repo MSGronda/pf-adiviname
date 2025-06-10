@@ -40,7 +40,7 @@ export class WebSocketHandler {
   private async handleJoinRoom(socket: Socket, token: string) {
     try {
       // verrfy token
-      const { roomCode, nickname, sessionId } = gameRoomService.verifyJoinGameToken(token);
+      const { roomCode, nickname, sessionId, isAdmin } = gameRoomService.verifyJoinGameToken(token);
       this.logger.debug(`Join token verified [roomCode=${roomCode}, nickname=${nickname}]`);
 
       // validate session
@@ -57,14 +57,15 @@ export class WebSocketHandler {
         this.logger.info(`Created new room instance [roomCode=${roomCode}]`);
       }
 
-      room.addPlayer(socket, nickname);
+      room.addPlayer(socket, nickname, isAdmin);
       this.socketToRoom.set(socket.id, room); // Track which room this socket belongs to
 
       this.logger.info(`Player joined room [roomCode=${roomCode}, nickname=${nickname}, socketId=${socket.id}]`);
 
       // Send to specific socket that he joined
       socket.emit(WSEvents.JOINED, { roomCode });
-      // TODO: notify socket of current state of room
+      socket.emit(WSEvents.LOBBY_STATE, room.getLobbyState())
+
       // Notify rest of users that another joined
       room.broadcast(WSEvents.USER_JOINED, { nickname }, socket);
 
