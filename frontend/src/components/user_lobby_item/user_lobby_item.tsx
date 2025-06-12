@@ -1,5 +1,6 @@
 import { Card, Pill, Text } from "@mantine/core";
 import styles from "./user_lobby_item.module.css"
+import { useEffect, useState } from "react";
 
 export interface LobbyUser {
     nickname: string;
@@ -14,8 +15,20 @@ const UserLobbyItem: React.FC<LobbyUser> = ({
     isPlayer,
     socketId
 }) => {
+    const [animation, setAnimation] = useState<string>(styles.zoomIn);
+
+    useEffect(() => {
+        // Reset animation when component mounts
+        setAnimation(styles.zoomIn);
+        
+        return () => {
+            // Set zoom out animation when component unmounts
+            setAnimation(styles.zoomOut);
+        };
+    }, []);
+
     return (
-        <Card className={styles.item} radius="lg" withBorder id={socketId}>
+        <Card className={`${styles.item} ${animation}`} radius="lg" withBorder id={socketId}>
             <div className={styles.name}>
                 <Text fw={700} size="sm">{nickname}</Text>
                 {isPlayer && <Text fw={700} size="sm">(tú)</Text>}

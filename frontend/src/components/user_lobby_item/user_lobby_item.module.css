@@ -3,11 +3,41 @@
     flex-direction: row !important;
     align-items: center;
     justify-content: space-between;
-    width: 15rem ;
+    width: 15rem;
 }
 
 .name {
     display: flex;
     flex-direction: row;
     gap: 0.2rem;
+}
+
+@keyframes zoomIn {
+    from {
+        transform: scale(0.8);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes zoomOut {
+    from {
+        transform: scale(1);
+        opacity: 1;
+    }
+    to {
+        transform: scale(0.8);
+        opacity: 0;
+    }
+}
+
+.zoomIn {
+    animation: zoomIn 0.3s ease-out forwards;
+}
+
+.zoomOut {
+    animation: zoomOut 0.3s ease-out forwards;
 }
