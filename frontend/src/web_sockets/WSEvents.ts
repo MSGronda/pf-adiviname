@@ -7,6 +7,7 @@ export const WSEvents = {
     // Server => Client
     JOINED: 'joined',
     USER_JOINED: 'user_joined',
+    LOBBY_STATE: 'lobby_state',
     USER_LEFT: 'user_left',
     GAME_STARTED: 'game_started',
     ERROR: 'error'

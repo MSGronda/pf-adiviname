@@ -1,13 +1,25 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { joinRoom } from "../../web_sockets/joinRoom";
 import { useSocket } from "../../web_sockets/socketProvider";
+import styles from "./game_room.module.css"
+import LobbyScreen from "../../components/game_room/lobby_screen/lobby_screen";
+import type { LobbyUser } from "../../components/user_lobby_item/user_lobby_item";
+import { WSEvents } from "../../web_sockets/WSEvents";
+
+// TODO: cambiar esto a que lo reciba del ws
+type GameState = "lobby" | "countdown" | "playing" | "results";
+
 
 const GameRoom: React.FC = () => {
     const socket = useSocket();
     const { code } = useParams();
     const navigate = useNavigate();
     const hasJoined = useRef(false);
+
+    const [gameState, setGameState] = useState<GameState>("lobby");
+
+    const [users, setUsers] = useState<LobbyUser[]>([]);
 
     useEffect(() => {
         console.log("GameRoom mounted");
@@ -36,18 +48,63 @@ const GameRoom: React.FC = () => {
             );
         }
 
-        // Only disconnect socket if the entire app is closing (optional)
+        // WebSocket listeners
+        socket.on(WSEvents.LOBBY_STATE, (data) => {
+            console.log("Received full lobby state:", data);
+
+            const { players } = data;
+            const mySocketId = socket.id;
+
+            const processed = players.map((p: { nickname: string; isAdmin: boolean; socketId: string }) => ({
+                nickname: p.nickname,
+                isAdmin: p.isAdmin,
+                isPlayer: p.socketId === mySocketId,
+                socketId: p.socketId
+            }));
+
+            setUsers(processed);
+        });
+
+        socket.on(WSEvents.USER_JOINED, (data) => {
+            const { nickname, socketId, isAdmin } = data;
+            const mySocketId = socket.id;
+
+            const newUser = {
+                nickname,
+                isAdmin,
+                isPlayer: socketId === mySocketId,
+                socketId
+            };
+
+            console.log("New player joined:", newUser);
+            setUsers(prev => [...prev, newUser]);
+        });
+
+        socket.on(WSEvents.USER_LEFT, ({socketId}) => {
+            console.log("Player left, socketId: ", socketId)
+            setUsers(prev => prev.filter(user => user.socketId !== socketId));
+        })
+
         return () => {
-            console.log("GameRoom unmounted");
-            // Optional: don't disconnect here unless you have to
-            // socket.disconnect();
+            socket.off(WSEvents.LOBBY_STATE);
+            socket.off(WSEvents.USER_JOINED);
+            socket.off(WSEvents.USER_LEFT);
         };
     }, [navigate, socket]);
 
+    const renderScreen = () => {
+        switch (gameState) {
+            case "lobby":
+                return <LobbyScreen code={code!} users={users} />
+            default:
+                return null;
+
+        }
+    }
+
     return (
-        <div>
-            <h1>Game Room: {code}</h1>
-            {/* Game UI here */}
+        <div className={styles.full_screen}>
+            <div className={styles.content}>{renderScreen()}</div>
         </div>
     );
 };

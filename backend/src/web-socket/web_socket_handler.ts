@@ -64,10 +64,10 @@ export class WebSocketHandler {
 
       // Send to specific socket that he joined
       socket.emit(WSEvents.JOINED, { roomCode });
-      socket.emit(WSEvents.LOBBY_STATE, room.getLobbyState())
+      socket.emit(WSEvents.LOBBY_STATE, room.getLobbyState());
 
       // Notify rest of users that another joined
-      room.broadcast(WSEvents.USER_JOINED, { nickname }, socket);
+      room.broadcast(WSEvents.USER_JOINED, { nickname: nickname, socketId: socket.id, isAdmin: false }, socket);
 
     } catch (error) {
       if (error instanceof GameRoomDoesNotExistException) {

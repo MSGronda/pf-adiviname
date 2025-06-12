@@ -1,0 +1,16 @@
+
+.header {
+    height: 5rem;
+    background-color: #DC4925;
+}
+
+.inner {
+    height: 100%;
+    display: flex;
+    justify-content: left;
+    align-items: center;
+}
+
+.text {
+    font-size: xx-large !important;
+}
