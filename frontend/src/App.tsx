@@ -1,51 +1,20 @@
-import './App.css'
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import JoinRoom from './pages/join_room/join_room';
+import { Route, BrowserRouter as Router, Routes } from 'react-router-dom';
+import './App.css';
+import AuthSuccess from './pages/auth_success/auth_success';
 import GameRoom from './pages/game_room/game_room';
+import JoinRoom from './pages/join_room/join_room';
+import Landing from './pages/landing/landing';
+import Login from './pages/login/login';
 import { SocketProvider } from './web_sockets/socketProvider';
 
-
-// const mockData: CardData[] = [
-//   { id: "1", text: "Titanic", voteCount: 0, voters: null, isDiscarded: false },
-//   { id: "2", text: "Leo Di Caprio", voteCount: 3, voters: null, isDiscarded: false },
-//   { id: "3", text: "Optimus Prime", voteCount: 1, voters: null, isDiscarded: false },
-//   { id: "4", text: "Matemática", voteCount: 5, voters: null, isDiscarded: true },
-//   { id: "5", text: "Ski", voteCount: 2, voters: null, isDiscarded: true },
-//   { id: "6", text: "Obama", voteCount: 0, voters: null, isDiscarded: true },
-//   { id: "7", text: "Cactus", voteCount: 4, voters: null, isDiscarded: false },
-//   { id: "8", text: "Perro", voteCount: 1, voters: null, isDiscarded: true },
-//   { id: "9", text: "Espejo", voteCount: 0, voters: null, isDiscarded: false },
-//   { id: "10", text: "Rollers", voteCount: 2, voters: null, isDiscarded: true },
-//   { id: "11", text: "Laptop", voteCount: 3, voters: null, isDiscarded: false },
-//   { id: "12", text: "Pepsi", voteCount: 1, voters: null, isDiscarded: true },
-//   { id: "13", text: "Fútbol", voteCount: 0, voters: null, isDiscarded: false },
-//   { id: "14", text: "Messi", voteCount: 4, voters: null, isDiscarded: false },
-//   { id: "15", text: "Abogacia", voteCount: 2, voters: null, isDiscarded: false },
-//   { id: "16", text: "Pelusa", voteCount: 1, voters: null, isDiscarded: false },
-// ];
-
-
 function App() {
-
-  // const [selectedCardIds, setSelectedCardIds] = useState<Set<string>>(new Set());
-
-  // const handleCardClick = (cardId: string) => {
-  //   // 1. Handle User Clicked Cards
-  //   setSelectedCardIds((prev) => {
-  //     const newSet = new Set(prev);
-  //     newSet.has(cardId) ? newSet.delete(cardId) : newSet.add(cardId);
-  //     return newSet;
-  //   });
-
-  // 2. Send vote via WebSocket
-  // TODO
-  // };
-
   return (
     <SocketProvider>
       <Router>
         <Routes>
-          {/* <Route path='/' element={<Landing/>}/> */}
+          <Route path='/' element={<Landing />} />
+          <Route path='/login' element={<Login />} />
+          <Route path='/auth/success' element={<AuthSuccess />} />
           <Route path='/join' element={<JoinRoom />} />
           <Route path='/game/:code' element={<GameRoom />} />
         </Routes>

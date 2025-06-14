@@ -3,23 +3,21 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 100vh;
+    min-height: 100vh;
     width: 100%;
     background-image: url('/images/join_room_background2.png');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
     padding: 20px;
-    position: relative;
+    gap: 2rem;
 }
 
 .title {
     font-size: 3rem !important;
     color: white;
     text-align: center;
-    position: absolute;
-    top: 30%;
-    transform: translateY(-50%);
+    margin: 0;
 }
 
 .form {
@@ -29,18 +27,31 @@
     gap: 0.5rem;
     width: 100%;
     max-width: 400px;
-
     background-color: white;
     padding: 1rem;
     border-radius: 1rem;
-    position: absolute;
-    top: 50%;
 
     /* Animation */
     opacity: 1;
     transform: translateY(0%);
     transition: opacity 0.3s ease, transform 0.3s ease;
     pointer-events: auto;
+}
+
+.backButton {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    color: #666;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: color 0.3s ease;
+    padding: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.backButton:hover {
+    color: #DC4925;
 }
 
 .visible {

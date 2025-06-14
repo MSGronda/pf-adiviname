@@ -3,8 +3,6 @@ import {User} from "../models/users";
 
 
 export class UserService {
-
-
     public async getOrCreateUser(googleId: string, displayName: string, email: string, photoUrl: string): Promise<User> {
         return userPersistence.getOrCreateUser(googleId, displayName, email, photoUrl)
     }

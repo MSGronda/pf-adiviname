@@ -46,7 +46,7 @@ export class GoogleAuthController {
                     maxAge: 7 * 24 * 60 * 60 * 1000     // 7 dias
                 });
 
-                res.redirect(`${Environment.clientUrl}/api/auth/success?token=${accessToken}`);
+                res.redirect(`${Environment.clientUrl}/auth/success?token=${accessToken}`);
             }
         );
 

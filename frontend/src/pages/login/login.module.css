@@ -1,0 +1,118 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    width: 100%;
+    background-image: url('/images/join_room_background2.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    padding: 20px;
+    gap: 2rem;
+}
+
+.title {
+    font-size: 3rem !important;
+    color: white;
+    text-align: center;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    margin: 0;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    max-width: 400px;
+    background-color: white;
+    padding: 2rem;
+    border-radius: 1rem;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+.backButton {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    color: #666;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: color 0.3s ease;
+    padding: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.backButton:hover {
+    color: #DC4925;
+}
+
+.subtitle {
+    font-size: 1.5rem;
+    color: #333;
+    margin: 0 0 1rem 0;
+    text-align: center;
+}
+
+.googleButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 1rem;
+    font-size: 1rem;
+    font-weight: bold;
+    color: white;
+    background-color: black;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.googleButton:hover {
+    background-color: #DC4925;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(220, 73, 37, 0.3);
+}
+
+.googleButton:active {
+    transform: translateY(0);
+}
+
+.buttonIcon {
+    font-size: 1.2rem;
+}
+
+.divider {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    margin: 0.5rem 0;
+}
+
+.divider::before,
+.divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background-color: #e0e0e0;
+}
+
+.divider span {
+    padding: 0 1rem;
+    color: #666;
+    font-size: 0.875rem;
+}
+
+.info {
+    font-size: 0.875rem;
+    color: #666;
+    text-align: center;
+    margin: 0.5rem 0 0 0;
+    line-height: 1.4;
+} 

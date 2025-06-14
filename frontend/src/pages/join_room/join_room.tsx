@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import styles from './join_room.module.css';
 import { Title } from '@mantine/core';
-import { parseBackendError } from '../../utils/apiErrorHandling';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GameRoomService } from '../../services/game_room_service';
+import { parseBackendError } from '../../utils/apiErrorHandling';
+import styles from './join_room.module.css';
 
 const JoinRoom: React.FC = () => {
     const navigate = useNavigate();
@@ -71,6 +71,15 @@ const JoinRoom: React.FC = () => {
         }
     }
 
+    const handleBack = () => {
+        if (roomValidated) {
+            setRoomValidated(false);
+            setError('');
+        } else {
+            navigate("/");
+        }
+    };
+
     return (
         <div className={styles.container}>
             <Title className={styles.title}>Adiviname!</Title>
@@ -79,6 +88,14 @@ const JoinRoom: React.FC = () => {
                 className={`${styles.form} ${roomValidated ? styles.hiddenOut : styles.visible}`}
                 style={{ display: roomValidated ? 'none' : 'flex' }}
             >
+                <button 
+                    type="button"
+                    className={styles.backButton}
+                    onClick={handleBack}
+                >
+                    ← Volver
+                </button>
+                
                 <input
                     type="text"
                     value={gameCode}
@@ -100,6 +117,14 @@ const JoinRoom: React.FC = () => {
                 className={`${styles.form} ${roomValidated ? styles.visible : styles.hiddenIn}`}
                 style={{ display: !roomValidated ? 'none' : 'flex' }}
             >
+                <button 
+                    type="button"
+                    className={styles.backButton}
+                    onClick={handleBack}
+                >
+                    ← Volver
+                </button>
+                
                 <input
                     type="text"
                     value={nickname}
