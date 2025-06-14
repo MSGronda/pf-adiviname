@@ -22,3 +22,8 @@ export interface GameRoomJoinDTO {
     message: string;
     token: string;
 }
+
+export interface GameRoomCreateDTO {
+    code: string;
+    token: string;
+}

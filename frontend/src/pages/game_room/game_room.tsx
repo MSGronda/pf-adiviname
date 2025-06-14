@@ -25,7 +25,6 @@ const GameRoom: React.FC = () => {
         // Set page title
         document.title = "Sala de juego - Adiviname";
         
-        console.log("GameRoom mounted");
         const token = sessionStorage.getItem("JoinToken");
 
         if (!token) {

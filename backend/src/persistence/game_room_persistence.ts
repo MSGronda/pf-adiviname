@@ -1,12 +1,11 @@
-import logger from "../logger/logger";
 import redis from "../database/redis_client";
 import {
     FailedToCreateRoomException,
     GameRoomDoesNotExistException,
-    GameRoomIsNotJoinableException,
     InvalidJoinGameTokenException,
     NicknameAlreadyInUseException
 } from "../exceptions/game_room_exceptions";
+import logger from "../logger/logger";
 import { GameRoom, GameRoomMetaInfo, GameRoomPlayer, GameRoomUserType } from "../models/game_room";
 
 const ROOM_PREFIX = 'room';
@@ -42,7 +41,7 @@ export class GameRoomPersistence{
         return result;
     }
 
-    public async createRoom(username: string): Promise<string> {
+    public async createRoom(username: string, deckId: number): Promise<string> {
         let creationAttempts = 0;
         while(creationAttempts < MAX_ROOM_CREATE_ATTEMPTS) {
             
@@ -56,6 +55,7 @@ export class GameRoomPersistence{
 
             multi.hsetnx(metaInfo, "admin", username);
             multi.hsetnx(metaInfo, "secret_key", this.generateRandomIdx());
+            multi.hsetnx(metaInfo, "deckId", deckId.toString());
             multi.hsetnx(playersInfo, username, GameRoomUserType.ADMIN);
 
             const results = await multi.exec();
@@ -65,7 +65,7 @@ export class GameRoomPersistence{
                 this.logger.debug(`Unable to create room. Trying again... [code=${code}, creatorId=${username}]`)
             }
             else {
-                this.logger.info(`Created new room. [code=${code}, creator=${username}]`);
+                this.logger.info(`Created new room. [code=${code}, creator=${username}, deckId=${deckId}]`);
                 return code;
             }
         }

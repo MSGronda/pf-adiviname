@@ -34,16 +34,6 @@ const Home: React.FC = () => {
         navigate("/user");
     };
 
-    const handleLogout = async () => {
-        try {
-            await UserService.logout();
-            navigate("/");
-        } catch (error) {
-            console.error("Logout failed:", error);
-            navigate("/");
-        }
-    };
-
     if (!userProfile) {
         return (
             <div className={styles.container}>

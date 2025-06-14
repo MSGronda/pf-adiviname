@@ -1,15 +1,15 @@
-import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
+import express, { NextFunction, Request, Response } from "express";
 import session from "express-session";
-import Environment from "./environment/environment";
 import { StatusCodes } from "http-status-codes";
-import { googleAuthController } from "./controllers/google_auth_controller";
-import { gameRoomController } from "./controllers/game_room_controller";
 import { PassportConfig } from "./auth/passport_config";
+import { gameRoomController } from "./controllers/game_room_controller";
+import { googleAuthController } from "./controllers/google_auth_controller";
+import Environment from "./environment/environment";
 import ExceptionHandlerMiddleware from "./middlewares/exception_handler_middleware";
-import authenticateToken from "./middlewares/auth_token_middleware";
-import { Request, Response, NextFunction } from "express";
+import { DeckPersistence } from "./persistence/deck_persistence";
+import { deckController } from "./controllers/deck_controller";
 
 class App {
     private readonly app: express.Express;
@@ -18,6 +18,8 @@ class App {
         this.app = express();
         this.setConfig();
         this.setRoutes();
+
+        DeckPersistence.generateTestDecks();    // TODO: REMOVE THIS EVENTUALLY
     }
 
     public getApp() {
@@ -55,6 +57,8 @@ class App {
         this.app.use('/api/auth', googleAuthController.router);
 
         this.app.use('/api/game-room', gameRoomController.router);
+
+        this.app.use('/api/deck', deckController.router);
 
         this.app.get('/health', (req, res) => {res.status(StatusCodes.OK).send()})
 

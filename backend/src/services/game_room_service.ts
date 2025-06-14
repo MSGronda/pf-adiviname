@@ -1,10 +1,10 @@
-import logger from '../logger/logger';
-import { GameRoom, JoinGameToken } from '../models/game_room';
-import {gameRoomPersistence} from "../persistence/game_room_persistence";
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import Environment from '../environment/environment';
 import { InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
+import logger from '../logger/logger';
+import { GameRoom, JoinGameToken } from '../models/game_room';
+import { gameRoomPersistence } from "../persistence/game_room_persistence";
 
 const JWT_SECRET = Environment.jwtSecret;
 const JWT_EXPIRES_IN = '5m'; // or 300 seconds
@@ -13,8 +13,8 @@ const JWT_EXPIRES_IN = '5m'; // or 300 seconds
 export class GameRoomService {
     private logger = logger.child({ label: this.constructor.name });
 
-    public async createRoom(username: string): Promise<{ code: string; token: string }> {
-        const code = await gameRoomPersistence.createRoom(username);
+    public async createRoom(username: string, deckId: number): Promise<{ code: string; token: string }> {
+        const code = await gameRoomPersistence.createRoom(username, deckId);
          
         const { token, sessionId } = this.createJoinGameToken(code, username, true);
         await this.storeSession(sessionId);

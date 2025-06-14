@@ -1,7 +1,7 @@
-import { Router, Request, Response } from 'express';
-import {gameRoomService} from "../services/game_room_service";
+import { Request, Response, Router } from 'express';
 import authenticateToken from '../middlewares/auth_token_middleware';
 import { User } from '../models/users';
+import { gameRoomService } from "../services/game_room_service";
 
 export class GameRoomController {
     public router: Router = Router()
@@ -18,9 +18,19 @@ export class GameRoomController {
             
             // Extraemos el user data directamente del token
             const creator = req.user as User;
+            const { deckId } = req.body;
+
+            // Validate deckId
+            if (!deckId || isNaN(Number(deckId))) {
+                res.status(400).json({ 
+                    error: "invalid_deck", 
+                    error_description: "Deck ID is required and must be a number" 
+                });
+                return;
+            }
 
             // Crea un token para que el admin se pueda conectar al ws
-            const { code, token }  = await gameRoomService.createRoom(creator.username);
+            const { code, token }  = await gameRoomService.createRoom(creator.username, Number(deckId));
 
             res.status(201).json({ code, token });
 
