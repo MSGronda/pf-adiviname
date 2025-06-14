@@ -1,8 +1,8 @@
 import { Card, Text } from "@mantine/core";
 import SimpleHeader from "../../simple_header/simple_header";
-import styles from "./lobby_screen.module.css"
-import { type LobbyUser } from "../../user_lobby_item/user_lobby_item";
 import LobbyUserList from "../../user_lobby_item/lobby_user_list";
+import { type LobbyUser } from "../../user_lobby_item/user_lobby_item";
+import styles from "./lobby_screen.module.css";
 
 interface LobbyProps {
     code: string;
@@ -25,11 +25,11 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users }) => {
 
                     <Card className={styles.instructions} radius="lg">
                         <h4>Instrucciones</h4>
-                        <span>En el tablero se verá una grilla con 16 cartas</span>
-                        <span>Un jugador será elegido como maestro de juego</span>
-                        <span>Al maestro se le revelará una carta objetivo secreta</span>
-                        <span>En cada ronda, el maestro eligirá una opción de una pista binaria</span>
-                        <span>Los demás jugadores deben eliminar las cartas incorrectas</span>
+                        <span>En el tablero vas a ver una grilla con 16 cartas</span>
+                        <span>Un jugador va a ser elegido como maestro de juego</span>
+                        <span>Al maestro se le va a revelar una carta objetivo secreta</span>
+                        <span>En cada ronda, el maestro va a elegir una opción de una pista binaria</span>
+                        <span>Los demás jugadores tienen que eliminar las cartas incorrectas</span>
                         <span>Ganan si al terminar las 5 rondas solo queda la carta correcta</span>
                     </Card>
                 </div>

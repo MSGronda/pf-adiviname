@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { joinRoom } from "../../web_sockets/joinRoom";
-import { useSocket } from "../../web_sockets/socketProvider";
-import styles from "./game_room.module.css"
 import LobbyScreen from "../../components/game_room/lobby_screen/lobby_screen";
 import type { LobbyUser } from "../../components/user_lobby_item/user_lobby_item";
+import { joinRoom } from "../../web_sockets/joinRoom";
+import { useSocket } from "../../web_sockets/socketProvider";
 import { WSEvents } from "../../web_sockets/WSEvents";
+import styles from "./game_room.module.css";
 
 // TODO: cambiar esto a que lo reciba del ws
 type GameState = "lobby" | "countdown" | "playing" | "results";
@@ -22,6 +22,9 @@ const GameRoom: React.FC = () => {
     const [users, setUsers] = useState<LobbyUser[]>([]);
 
     useEffect(() => {
+        // Set page title
+        document.title = "Sala de juego - Adiviname";
+        
         console.log("GameRoom mounted");
         const token = sessionStorage.getItem("JoinToken");
 

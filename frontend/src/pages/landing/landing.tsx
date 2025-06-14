@@ -1,9 +1,14 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./landing.module.css";
 
 const Landing: React.FC = () => {
     const navigate = useNavigate();
+
+    useEffect(() => {
+        // Set page title
+        document.title = "Adiviname";
+    }, []);
 
     const handleJoinRoom = () => {
         navigate("/join");
@@ -20,9 +25,9 @@ const Landing: React.FC = () => {
             <div className={styles.description}>
                 <p>
                     ¡El juego de deducción social <b>más divertido</b>! Colaborá con tus amigos para descubrir 
-                    la carta secreta usando pistas misteriosas. En 5 rondas emocionantes, tendrán que 
+                    la carta secreta usando pistas misteriosas. En 5 rondas emocionantes, van a tener que 
                     discutir, deducir y descartar cartas hasta encontrar la respuesta correcta. 
-                    ¿Podrán resolver el misterio juntos?
+                    ¿Van a poder resolver el misterio juntos?
                 </p>
             </div>
             

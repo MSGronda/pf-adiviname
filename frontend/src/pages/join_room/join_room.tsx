@@ -1,5 +1,5 @@
 import { Title } from '@mantine/core';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GameRoomService } from '../../services/game_room_service';
 import { parseBackendError } from '../../utils/apiErrorHandling';
@@ -13,10 +13,15 @@ const JoinRoom: React.FC = () => {
     const [roomValidated, setRoomValidated] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
 
+    useEffect(() => {
+        // Set page title
+        document.title = "Unirse a sala - Adiviname";
+    }, []);
+
     const handleValidationSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!/^[a-zA-Z0-9]{6}$/.test(gameCode)) {
-            setError('Código tiene que ser 6 letras o digitos');
+            setError('El código tiene que ser de 6 letras o números');
             return;
         }
 
@@ -35,7 +40,7 @@ const JoinRoom: React.FC = () => {
             if (status === 404) {
                 setError('La sala no existe');
             } else if (status === 409) {
-                setError('La sala existe pero no se puede unir en este momento');
+                setError('La sala existe pero no te podés unir en este momento');
             } else {
                 setError('Error al validar la sala');
             }
@@ -66,7 +71,7 @@ const JoinRoom: React.FC = () => {
                   setError('La sala ya no está disponible para unirse');
                   break;
                 default:
-                  setError(error_description || 'Unkown error');
+                  setError(error_description || 'Error desconocido');
               }
         }
     }

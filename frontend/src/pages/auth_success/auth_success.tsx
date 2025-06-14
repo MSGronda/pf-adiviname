@@ -6,6 +6,9 @@ const AuthSuccess: React.FC = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
+        // Set page title
+        document.title = "Iniciando sesión - Adiviname";
+        
         // Handle OAuth callback by extracting token from URL
         const token = UserService.handleOAuthCallback();
         
@@ -35,7 +38,7 @@ const AuthSuccess: React.FC = () => {
                 boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
                 textAlign: 'center'
             }}>
-                <h2>Procesando inicio de sesión...</h2>
+                <h2>Procesando el inicio de sesión...</h2>
                 <p>Por favor esperá mientras completamos tu autenticación.</p>
             </div>
         </div>

@@ -7,6 +7,9 @@ const Login: React.FC = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
+        // Set page title
+        document.title = "Iniciar sesión - Adiviname";
+        
         // Check if user is already authenticated
         if (UserService.isAuthenticated()) {
             navigate("/home");

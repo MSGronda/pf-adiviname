@@ -9,6 +9,9 @@ const User: React.FC = () => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        // Set page title
+        document.title = "Mi perfil - Adiviname";
+        
         // Check if user is authenticated
         if (!UserService.isAuthenticated()) {
             navigate("/login");
