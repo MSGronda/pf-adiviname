@@ -5,6 +5,7 @@ export interface UserProfile {
     email: string;
     photourl: string;
 }
+
 declare global {
     namespace Express {
         interface User extends UserProfile {}

@@ -76,7 +76,7 @@ const JoinRoom: React.FC = () => {
             setRoomValidated(false);
             setError('');
         } else {
-            navigate("/");
+            navigate(-1);
         }
     };
 

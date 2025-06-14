@@ -9,7 +9,7 @@ const Login: React.FC = () => {
     useEffect(() => {
         // Check if user is already authenticated
         if (UserService.isAuthenticated()) {
-            navigate("/join");
+            navigate("/home");
         }
     }, [navigate]);
 

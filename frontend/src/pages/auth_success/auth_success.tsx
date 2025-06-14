@@ -11,8 +11,8 @@ const AuthSuccess: React.FC = () => {
         
         if (token) {
             console.log("Login successful!");
-            // Redirect to join page after successful authentication
-            navigate("/join");
+            // Redirect to home page after successful authentication
+            navigate("/home");
         } else {
             console.error("No token found in callback");
             // Redirect back to login if no token found
