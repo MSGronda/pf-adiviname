@@ -31,6 +31,11 @@ export class WebSocketHandler {
       await this.handleJoinRoom(socket, token);
     });
 
+    socket.on(WSEvents.START_GAME, async () => {
+      this.logger.debug(`START_GAME event recieved [socketId=${socket.id}]`)
+      await this.handleStartGame(socket);
+    })
+
     socket.on('disconnect', () => {
       this.logger.info(`Client disconnected [socketId=${socket.id}]`);
       this.handleDisconnect(socket);
@@ -73,7 +78,7 @@ export class WebSocketHandler {
       if (error instanceof GameRoomDoesNotExistException) {
         this.logger.warn(`Join failed - room does not exist [socketId=${socket.id}]`);
         socket.emit(WSEvents.ERROR, { message: 'Invalid or expired room code' });
-      } 
+      }
       else if (error instanceof InvalidJoinGameTokenException) {
         this.logger.warn(`Join failed - invalid token [socketId=${socket.id}]`);
         socket.emit(WSEvents.ERROR, { message: 'Invalid join token' })
@@ -83,6 +88,25 @@ export class WebSocketHandler {
         socket.emit(WSEvents.ERROR, { message: 'Unexpected error while joining room' });
       }
     }
+  }
+
+  private async handleStartGame(socket: Socket) {
+    const room = this.socketToRoom.get(socket.id);
+    const isAdmin = room?.adminSocketId === socket.id
+
+    if (!isAdmin) {
+      socket.emit(WSEvents.ERROR, { message: "Solo el admin puede iniciar la partida." });
+      return;
+    }
+
+    if (room.players.size < 2) {
+      socket.emit(WSEvents.ERROR, { message: "Se necesitan al menos 2 jugadores para comenzar." });
+      return;
+    }
+
+    room.startGame();
+    // TODO: pass game data (cards, secret, chosen game master, etc.)
+    room.broadcast(WSEvents.GAME_STARTED, {})
   }
 
   private async handleDisconnect(socket: Socket) {

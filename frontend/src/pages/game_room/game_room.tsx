@@ -6,9 +6,11 @@ import { joinRoom } from "../../web_sockets/joinRoom";
 import { useSocket } from "../../web_sockets/socketProvider";
 import { WSEvents } from "../../web_sockets/WSEvents";
 import styles from "./game_room.module.css";
+import { startGame } from "../../web_sockets/startGame";
+import GameplayScreen from "../../components/game_room/gameplay_screen/gameplay_screen";
 
 // TODO: cambiar esto a que lo reciba del ws
-type GameState = "lobby" | "countdown" | "playing" | "results";
+type GameState = "lobby" | "playing" | "results";
 
 
 const GameRoom: React.FC = () => {
@@ -24,7 +26,7 @@ const GameRoom: React.FC = () => {
     useEffect(() => {
         // Set page title
         document.title = "Sala de juego - Adiviname";
-        
+
         const token = sessionStorage.getItem("JoinToken");
 
         if (!token) {
@@ -82,7 +84,12 @@ const GameRoom: React.FC = () => {
             setUsers(prev => [...prev, newUser]);
         });
 
-        socket.on(WSEvents.USER_LEFT, ({socketId}) => {
+        socket.on(WSEvents.GAME_STARTED, () => {
+            console.log("Game started signal received from server");
+            setGameState("playing"); // or "playing" depending on your game flow
+          });
+
+        socket.on(WSEvents.USER_LEFT, ({ socketId }) => {
             console.log("Player left, socketId: ", socketId)
             setUsers(prev => prev.filter(user => user.socketId !== socketId));
         })
@@ -94,10 +101,24 @@ const GameRoom: React.FC = () => {
         };
     }, [navigate, socket]);
 
+
+    const handleStartGame = () => {
+        startGame(socket,
+            () => {
+                console.log("Game successfully started");
+            },
+            (errMsg) => {
+                console.error("Could not start game:", errMsg);
+            }
+        );
+    }
+
     const renderScreen = () => {
         switch (gameState) {
             case "lobby":
-                return <LobbyScreen code={code!} users={users} />
+                return <LobbyScreen code={code!} users={users} onStartGame={handleStartGame}/>
+            case "playing":
+                return <GameplayScreen users={users}/>
             default:
                 return null;
 
