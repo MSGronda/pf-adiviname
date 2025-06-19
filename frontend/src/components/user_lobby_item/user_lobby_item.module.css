@@ -3,13 +3,21 @@
     flex-direction: row !important;
     align-items: center;
     justify-content: space-between;
-    width: 15rem;
+    width: 17rem;
 }
 
 .name {
     display: flex;
     flex-direction: row;
     gap: 0.2rem;
+
+}
+
+.nickname {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 @keyframes zoomIn {

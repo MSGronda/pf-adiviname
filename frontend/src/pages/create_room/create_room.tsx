@@ -85,7 +85,7 @@ const CreateRoom: React.FC = () => {
             navigate(`/game/${response.code}`);
             
         } catch (error: any) {
-            const { error: code, error_description } = parseBackendError(error);
+            const { error_message: code, error_description } = parseBackendError(error);
             
             switch (code) {
                 case "unauthorized":

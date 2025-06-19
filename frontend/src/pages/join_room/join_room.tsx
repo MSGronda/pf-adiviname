@@ -61,9 +61,9 @@ const JoinRoom: React.FC = () => {
             sessionStorage.setItem('JoinToken', response.token)
             navigate(`/game/${gameCode}`)
         } catch (error: any) {
-            const { error: code, error_description } = parseBackendError(error);
+            const { error_message, error_description, status } = parseBackendError(error);
             console.log(error)
-            switch (code) {
+            switch (error_message) {
                 case 'nickname conflict':
                   setError('Ese apodo ya está en uso en esta sala');
                   break;
@@ -139,6 +139,7 @@ const JoinRoom: React.FC = () => {
                     }}
                     placeholder="Tu apodo"
                     className={styles.input}
+                    maxLength={20}
                 />
                 {error && <p className={styles.error}>{error}</p>}
                 <button type="submit" className={styles.submitButton}>

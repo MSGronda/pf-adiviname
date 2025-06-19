@@ -1,4 +1,4 @@
-import { Card, Pill, Text } from "@mantine/core";
+import { Card, Pill, Text, Tooltip } from "@mantine/core";
 import styles from "./user_lobby_item.module.css"
 import { useEffect, useState } from "react";
 
@@ -30,7 +30,9 @@ const UserLobbyItem: React.FC<LobbyUser> = ({
     return (
         <Card className={`${styles.item} ${animation}`} radius="lg" withBorder id={socketId}>
             <div className={styles.name}>
-                <Text fw={700} size="sm">{nickname}</Text>
+                <Tooltip label={nickname} position="top" withArrow>
+                    <Text fw={700} size="sm" className={styles.nickname}>{nickname}</Text>
+                </Tooltip>
                 {isPlayer && <Text fw={700} size="sm">(tú)</Text>}
             </div>
             {isAdmin && <Pill bg="#DC4925" c="white" fw={500}>Admin</Pill>}
