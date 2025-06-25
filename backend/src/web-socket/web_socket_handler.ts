@@ -31,6 +31,11 @@ export class WebSocketHandler {
       await this.handleJoinRoom(socket, token);
     });
 
+    socket.on(WSEvents.RECONNECT, async ({ sessionId }) => {
+      this.logger.debug(`RECONNECT event received [socketId=${socket.id}]`);
+      await this.handleReconnect(socket, sessionId)
+    })
+
     socket.on(WSEvents.START_GAME, async () => {
       this.logger.debug(`START_GAME event recieved [socketId=${socket.id}]`)
       await this.handleStartGame(socket);
@@ -51,6 +56,9 @@ export class WebSocketHandler {
       // validate session
       await gameRoomService.validateSession(sessionId);
       this.logger.debug(`Session validated [sessionId=${sessionId}]`);
+
+      socket.data.sessionId = sessionId;
+      await gameRoomService.setSocketBinding(sessionId, socket.id);
 
       // Will throw error if room does not exist or is not joinable etc.
       const roomInfo = await gameRoomService.getRoom(roomCode);
@@ -90,6 +98,51 @@ export class WebSocketHandler {
     }
   }
 
+  private async handleReconnect(socket: Socket, sessionId: string) {
+    const sessionData = await gameRoomService.getSession(sessionId);
+    if (!sessionData) {
+      this.logger.warn(`Reconnect failed - session not found [sessionId=${sessionId}]`);
+      socket.emit(WSEvents.ERROR, { message: 'Invalid or expired session ID' });
+      return;
+    }
+
+    if (!sessionData.used) {
+      this.logger.warn(`Reconnect attempted without prior join [sessionId=${sessionId}]`);
+      socket.emit(WSEvents.ERROR, { message: 'Session not ready for reconnect' });
+      return;
+    }
+
+    const { roomCode, nickname, isAdmin } = sessionData;
+
+    // Check if another socket is already bound
+    const existingSocketId = await gameRoomService.getSocketBinding(sessionId);
+    if (existingSocketId && existingSocketId !== socket.id) {
+      const existingSocket = this.io.sockets.sockets.get(existingSocketId);
+      if (existingSocket) {
+        this.logger.warn(`Disconnecting previous socket for session [sessionId=${sessionId}, oldSocket=${existingSocketId}]`);
+        existingSocket.disconnect(true);
+      }
+    }
+
+    let room = this.activeRooms.get(roomCode);
+    if (!room) {
+      // Optional: hydrate from Redis
+      room = new Room(roomCode);
+      this.activeRooms.set(roomCode, room);
+      this.logger.info(`Recreated in-memory room during reconnect [roomCode=${roomCode}]`);
+    }
+
+    room.addPlayer(socket, nickname, isAdmin);
+    this.socketToRoom.set(socket.id, room);
+
+    this.logger.info(`Player reconnected [roomCode=${roomCode}, nickname=${nickname}, socketId=${socket.id}]`);
+
+    socket.emit(WSEvents.RECONNECTED, { roomCode });
+    socket.emit(WSEvents.LOBBY_STATE, room.getLobbyState());
+
+    room.broadcast(WSEvents.USER_JOINED, { nickname, socketId: socket.id, isAdmin }, socket);
+  }
+
   private async handleStartGame(socket: Socket) {
     const room = this.socketToRoom.get(socket.id);
     const isAdmin = room?.adminSocketId === socket.id
@@ -122,6 +175,15 @@ export class WebSocketHandler {
     } else {
       this.logger.info(`Player left room [roomCode=${room.code}, socketId=${socket.id}]`);
       room.broadcast(WSEvents.USER_LEFT, { socketId: socket.id })
+    }
+
+    const sessionId = socket.data.sessionId;
+    if (sessionId) {
+      const storedSocketId = await gameRoomService.getSocketBinding(sessionId);
+      if (storedSocketId === socket.id) {
+        await gameRoomService.clearSocketBinding(sessionId);
+        this.logger.debug(`Cleared socket mapping for session [sessionId=${sessionId}]`);
+      }
     }
   }
 

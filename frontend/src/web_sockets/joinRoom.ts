@@ -1,4 +1,4 @@
-import { WSEvents } from './WSEvents'; // Optional: centralize event names
+import { WSEvents } from './WSEvents'; 
 import { Socket } from "socket.io-client";
 
 

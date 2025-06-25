@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { GameRoomService } from '../../services/game_room_service';
 import { parseBackendError } from '../../utils/apiErrorHandling';
 import styles from './join_room.module.css';
+import { decodeJoinToken } from '../../utils/jwt';
 
 const JoinRoom: React.FC = () => {
     const navigate = useNavigate();
@@ -26,7 +27,7 @@ const JoinRoom: React.FC = () => {
         }
 
         try {
-            
+
             const response = await GameRoomService.getRoom(gameCode);
 
             setIsAnimating(true);
@@ -59,20 +60,25 @@ const JoinRoom: React.FC = () => {
             console.log(response)
             // Se guarda en session storage el token para conectarse a ws
             sessionStorage.setItem('JoinToken', response.token)
+            const decoded = decodeJoinToken(response.token);
+            if (decoded) {
+                sessionStorage.setItem('SessionId', decoded.sessionId);
+            }
+
             navigate(`/game/${gameCode}`)
         } catch (error: any) {
             const { error_message, error_description, status } = parseBackendError(error);
             console.log(error)
             switch (error_message) {
                 case 'nickname conflict':
-                  setError('Ese apodo ya está en uso en esta sala');
-                  break;
+                    setError('Ese apodo ya está en uso en esta sala');
+                    break;
                 case 'game room conflict':
-                  setError('La sala ya no está disponible para unirse');
-                  break;
+                    setError('La sala ya no está disponible para unirse');
+                    break;
                 default:
-                  setError(error_description || 'Error desconocido');
-              }
+                    setError(error_description || 'Error desconocido');
+            }
         }
     }
 
@@ -88,19 +94,19 @@ const JoinRoom: React.FC = () => {
     return (
         <div className={styles.container}>
             <Title className={styles.title}>Adiviname!</Title>
-            <form 
-                onSubmit={handleValidationSubmit} 
+            <form
+                onSubmit={handleValidationSubmit}
                 className={`${styles.form} ${roomValidated ? styles.hiddenOut : styles.visible}`}
                 style={{ display: roomValidated ? 'none' : 'flex' }}
             >
-                <button 
+                <button
                     type="button"
                     className={styles.backButton}
                     onClick={handleBack}
                 >
                     ← Volver
                 </button>
-                
+
                 <input
                     type="text"
                     value={gameCode}
@@ -117,19 +123,19 @@ const JoinRoom: React.FC = () => {
                     Entrar
                 </button>
             </form>
-            <form 
-                onSubmit={handleNicknameSubmit} 
+            <form
+                onSubmit={handleNicknameSubmit}
                 className={`${styles.form} ${roomValidated ? styles.visible : styles.hiddenIn}`}
                 style={{ display: !roomValidated ? 'none' : 'flex' }}
             >
-                <button 
+                <button
                     type="button"
                     className={styles.backButton}
                     onClick={handleBack}
                 >
                     ← Volver
                 </button>
-                
+
                 <input
                     type="text"
                     value={nickname}

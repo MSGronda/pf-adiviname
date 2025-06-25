@@ -12,7 +12,7 @@ const ROOM_PREFIX = 'room';
 const MAX_ROOM_JOIN_ATTEMPTS = 5;
 const MAX_ROOM_CREATE_ATTEMPTS = 5;
 
-export class GameRoomPersistence{
+export class GameRoomPersistence {
     private logger = logger.child({ label: this.constructor.name });
 
     private generateMetaInfoKey(code: string) {
@@ -43,12 +43,12 @@ export class GameRoomPersistence{
 
     public async createRoom(username: string, deckId: number): Promise<string> {
         let creationAttempts = 0;
-        while(creationAttempts < MAX_ROOM_CREATE_ATTEMPTS) {
-            
+        while (creationAttempts < MAX_ROOM_CREATE_ATTEMPTS) {
+
             const code = this.generateRandomCode();
             const metaInfo = this.generateMetaInfoKey(code);
             const playersInfo = this.generatePlayersInfoKey(code);
-            
+
             // Usamos multi para poder fijarnos si existe y luego insert, si es que no existe.
             // Esto evitas race conditions dado que se hace de forma atomica. 
             const multi = redis.multi();
@@ -59,8 +59,8 @@ export class GameRoomPersistence{
             multi.hsetnx(playersInfo, username, GameRoomUserType.ADMIN);
 
             const results = await multi.exec();
-            
-            if(!results || results.some(([error, result]) => error || result as number == 0)){
+
+            if (!results || results.some(([error, result]) => error || result as number == 0)) {
                 creationAttempts++;
                 this.logger.debug(`Unable to create room. Trying again... [code=${code}, creatorId=${username}]`)
             }
@@ -74,40 +74,40 @@ export class GameRoomPersistence{
     }
 
     public async getRoomInfo(code: string): Promise<GameRoom> {
-        
+
         const metaInfo = this.generateMetaInfoKey(code);
         const playersInfo = this.generatePlayersInfoKey(code);
 
         const response = await redis.multi()
             .hgetall(metaInfo)
             .hgetall(playersInfo)
-        .exec();
+            .exec();
 
-        if (!response){
+        if (!response) {
             throw new Error("Something went wrong");
         }
-        
+
         const [[metaErrors, meta], [playerErrors, players]] = response;
 
-        if(metaErrors || !meta || Object.keys(meta).length === 0 || playerErrors || !players || Object.keys(players).length === 0) {
+        if (metaErrors || !meta || Object.keys(meta).length === 0 || playerErrors || !players || Object.keys(players).length === 0) {
             throw new GameRoomDoesNotExistException();
-        }      
+        }
 
         // TODO: Check if room is joinable
-    
+
         return {
             metaInfo: meta as GameRoomMetaInfo,
             players: Object.entries(players).map(([nickname, type]) => <GameRoomPlayer>{
                 nickname: nickname,
-                type: Number(type) === GameRoomUserType.ADMIN ? GameRoomUserType.ADMIN : GameRoomUserType.PLAYER 
+                type: Number(type) === GameRoomUserType.ADMIN ? GameRoomUserType.ADMIN : GameRoomUserType.PLAYER
             })
         }
-    
+
     }
 
     public async joinRoom(code: string, username: string): Promise<void> {
         const playersInfo = this.generatePlayersInfoKey(code);
-        
+
         // Lo hacemos todo de una, de forma atomica usando Lua (si o si hay que hacerlo asi)
         const result = await redis.eval(
             `
@@ -115,14 +115,14 @@ export class GameRoomPersistence{
                 return 0  -- Room does not exist
             end
             local result = redis.call('HSETNX', KEYS[1], ARGV[1], ARGV[2])
-            return result == 1 and 1 or 2`, 
+            return result == 1 and 1 or 2`,
             1,
             playersInfo,
             username,
-            GameRoomUserType.PLAYER  
+            GameRoomUserType.PLAYER
         );
 
-        switch(Number(result)) {
+        switch (Number(result)) {
             case 0:
                 throw new GameRoomDoesNotExistException();
             case 2:
@@ -135,16 +135,37 @@ export class GameRoomPersistence{
         }
     }
 
-    public async storeSession(sessionId: string) {
-        await redis.set(`session:${sessionId}`, 'valid', 'EX', 300); // 5 min TTL
+    public async storeSession(sessionId: string, data: { roomCode: string, nickname: string, isAdmin: boolean }) {
+        await redis.set(`session:${sessionId}`, JSON.stringify(data), 'EX', 3600); // 1 hour TTL
+    }
+
+    public async getSession(sessionId: string) {
+        const session = await redis.get(`session:${sessionId}`);
+        return session ? JSON.parse(session) : null;
     }
 
     public async validateSession(sessionId: string): Promise<void> {
-        const session = await redis.getdel(`session:${sessionId}`); // For atomicity, automatically deletes if success
-        if (!session || session != 'valid') {
-            this.logger.warn(`Invalid or reused sessionId: ${sessionId}`);
-            throw new InvalidJoinGameTokenException();
-        }
+        const raw = await redis.get(`session:${sessionId}`);
+        if (!raw) throw new InvalidJoinGameTokenException();
+
+        const session = JSON.parse(raw);
+        if (session.used) throw new InvalidJoinGameTokenException();
+
+        // Marcar como usado
+        session.used = true;
+        await redis.set(`session:${sessionId}`, JSON.stringify(session), 'EX', 3600);
+    }
+
+    public async setSocketBinding(sessionId: string, socketId: string): Promise<void>{
+        await redis.set(`session:${sessionId}:socket`, socketId, 'EX', 3600);
+    }
+
+    public async getSocketBinding(sessionId: string): Promise<string | null>  {
+        return await redis.get(`session:${sessionId}:socket`);
+    }
+
+    public async clearSocketBinding(sessionId: string): Promise<void>  {
+        await redis.del(`session:${sessionId}:socket`);
     }
 
 }

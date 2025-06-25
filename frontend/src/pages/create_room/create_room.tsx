@@ -8,17 +8,18 @@ import { UserService } from '../../services/user_service';
 import { parseBackendError } from '../../utils/apiErrorHandling';
 import styles from './create_room.module.css';
 import DeckDetailsModal from './deck_details_modal';
+import { decodeJoinToken } from '../../utils/jwt';
 
 // Simple Info Icon component
 const InfoIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
-    <svg 
-        width={size} 
-        height={size} 
-        viewBox="0 0 24 24" 
-        fill="none" 
-        stroke="currentColor" 
-        strokeWidth="2" 
-        strokeLinecap="round" 
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
         strokeLinejoin="round"
     >
         <circle cx="12" cy="12" r="10"></circle>
@@ -40,7 +41,7 @@ const CreateRoom: React.FC = () => {
     useEffect(() => {
         // Set page title
         document.title = "Crear sala - Adiviname";
-        
+
         // Check if user is authenticated
         if (!UserService.isAuthenticated()) {
             navigate("/login");
@@ -66,7 +67,7 @@ const CreateRoom: React.FC = () => {
 
     const handleCreateRoom = async (e: React.FormEvent) => {
         e.preventDefault();
-        
+
         if (!selectedDeck) {
             setError("Selecciona un mazo de cartas");
             return;
@@ -77,16 +78,20 @@ const CreateRoom: React.FC = () => {
 
         try {
             const response = await GameRoomService.createRoom(selectedDeck.id);
-            
+
             // Store the token in session storage for WebSocket connection
             sessionStorage.setItem("JoinToken", response.token);
-            
+            const decoded = decodeJoinToken(response.token);
+            if (decoded) {
+                sessionStorage.setItem('SessionId', decoded.sessionId);
+            }
+
             // Navigate to the game room
             navigate(`/game/${response.code}`);
-            
+
         } catch (error: any) {
             const { error_message: code, error_description } = parseBackendError(error);
-            
+
             switch (code) {
                 case "unauthorized":
                     setError("No tienes permisos para crear una sala");
@@ -128,9 +133,9 @@ const CreateRoom: React.FC = () => {
     return (
         <div className={styles.container}>
             <Title className={styles.title}>Crear Nueva Sala</Title>
-            
+
             <form onSubmit={handleCreateRoom} className={styles.form}>
-                <button 
+                <button
                     type="button"
                     className={styles.backButton}
                     onClick={handleBack}
@@ -140,7 +145,7 @@ const CreateRoom: React.FC = () => {
 
                 <div className={styles.deckSection}>
                     <h3 className={styles.sectionTitle}>Selecciona un mazo de cartas</h3>
-                    
+
                     {isLoadingDecks ? (
                         <div className={styles.loadingContainer}>
                             <div className={styles.spinner}></div>
@@ -153,8 +158,8 @@ const CreateRoom: React.FC = () => {
                     ) : (
                         <div className={styles.deckOptions}>
                             {decks.map((deck) => (
-                                <div 
-                                    key={deck.id} 
+                                <div
+                                    key={deck.id}
                                     className={`${styles.deckOption} ${selectedDeck?.id === deck.id ? styles.selected : ""}`}
                                     onClick={() => handleDeckClick(deck)}
                                 >
@@ -178,8 +183,8 @@ const CreateRoom: React.FC = () => {
 
                 {error && <p className={styles.error}>{error}</p>}
 
-                <button 
-                    type="submit" 
+                <button
+                    type="submit"
                     className={styles.createButton}
                     disabled={isCreating || !selectedDeck || isLoadingDecks}
                 >

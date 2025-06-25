@@ -8,6 +8,7 @@ import { WSEvents } from "../../web_sockets/WSEvents";
 import styles from "./game_room.module.css";
 import { startGame } from "../../web_sockets/startGame";
 import GameplayScreen from "../../components/game_room/gameplay_screen/gameplay_screen";
+import { reconnectRoom } from "../../web_sockets/reconnectRoom";
 
 // TODO: cambiar esto a que lo reciba del ws
 type GameState = "lobby" | "playing" | "results";
@@ -28,29 +29,53 @@ const GameRoom: React.FC = () => {
         document.title = "Sala de juego - Adiviname";
 
         const token = sessionStorage.getItem("JoinToken");
+        const sessionId = sessionStorage.getItem("SessionId")
 
-        if (!token) {
-            console.log("No join token found, redirecting to join page");
+        if (!token || !sessionId) {
+            console.log("No join token nor sessionId found, redirecting to join page");
             navigate("/join");
             return;
         }
 
-        if (!hasJoined.current) {
-            hasJoined.current = true;
-
+        const attemptJoin = () => {
             joinRoom(
-                socket,
-                token,
-                (roomCode) => {
-                    console.log(`Successfully joined room: ${roomCode}`);
-                },
-                (errorMessage) => {
-                    console.error("Join failed:", errorMessage);
-                    hasJoined.current = false;
-                    navigate("/join");
-                }
+              socket,
+              token,
+              (roomCode: string) => {
+                console.log(`Successfully joined room: ${roomCode}`);
+              },
+              (errorMessage) => {
+                console.error("Join failed:", errorMessage);
+                hasJoined.current = false;
+                navigate("/join");
+              }
             );
-        }
+          };
+        
+          const attemptReconnect = () => {
+            reconnectRoom(
+              socket,
+              sessionId,
+              (roomCode) => {
+                console.log(`Successfully reconnected to room: ${roomCode}`);
+              },
+              (errorMessage) => {
+                console.warn("Reconnect failed, attempting fresh join:", errorMessage);
+                attemptJoin();
+              }
+            );
+          };
+        
+          if (!hasJoined.current) {
+            hasJoined.current = true;
+        
+            if (socket.connected) {
+              attemptReconnect();
+            } else {
+              socket.connect();
+              socket.once("connect", attemptReconnect);
+            }
+          }
 
         // WebSocket listeners
         socket.on(WSEvents.LOBBY_STATE, (data) => {
@@ -87,7 +112,7 @@ const GameRoom: React.FC = () => {
         socket.on(WSEvents.GAME_STARTED, () => {
             console.log("Game started signal received from server");
             setGameState("playing"); // or "playing" depending on your game flow
-          });
+        });
 
         socket.on(WSEvents.USER_LEFT, ({ socketId }) => {
             console.log("Player left, socketId: ", socketId)
@@ -98,6 +123,8 @@ const GameRoom: React.FC = () => {
             socket.off(WSEvents.LOBBY_STATE);
             socket.off(WSEvents.USER_JOINED);
             socket.off(WSEvents.USER_LEFT);
+            socket.off(WSEvents.RECONNECTED);
+            socket.off(WSEvents.ERROR);
         };
     }, [navigate, socket]);
 
@@ -116,9 +143,9 @@ const GameRoom: React.FC = () => {
     const renderScreen = () => {
         switch (gameState) {
             case "lobby":
-                return <LobbyScreen code={code!} users={users} onStartGame={handleStartGame}/>
+                return <LobbyScreen code={code!} users={users} onStartGame={handleStartGame} />
             case "playing":
-                return <GameplayScreen users={users}/>
+                return <GameplayScreen users={users} />
             default:
                 return null;
 

@@ -15,9 +15,11 @@ export class GameRoomService {
 
     public async createRoom(username: string, deckId: number): Promise<{ code: string; token: string }> {
         const code = await gameRoomPersistence.createRoom(username, deckId);
-         
+
         const { token, sessionId } = this.createJoinGameToken(code, username, true);
-        await this.storeSession(sessionId);
+
+        const data = { roomCode: code, nickname: username, isAdmin: true, used: false };
+        await this.storeSession(sessionId, data);
 
         return { code, token }
     }
@@ -28,16 +30,23 @@ export class GameRoomService {
 
     public async joinRoom(code: string, nickname: string): Promise<{ token: string }> {
         await gameRoomPersistence.joinRoom(code, nickname);
-        
+
         // Creates the token for the ws connection, sessionId as nonce
         const { token, sessionId } = this.createJoinGameToken(code, nickname, false);
-        await this.storeSession(sessionId);
-        
+
+        const data = { roomCode: code, nickname, isAdmin: false, used: false };
+        await this.storeSession(sessionId, data);
+
         return { token };
     }
 
-    private async storeSession(sessionId: string) {
-        await gameRoomPersistence.storeSession(sessionId);
+    private async storeSession(sessionId: string, data: { roomCode: string, nickname: string, isAdmin: boolean, used: boolean }) {
+        await gameRoomPersistence.storeSession(sessionId, data);
+    }
+
+    public async getSession(sessionId: string) {
+        const session = await gameRoomPersistence.getSession(sessionId);
+        return session;
     }
 
     private createJoinGameToken(roomCode: string, nickname: string, isAdmin: boolean): { token: string, sessionId: string } {
@@ -63,6 +72,20 @@ export class GameRoomService {
     public async validateSession(sessionId: string): Promise<void> {
         await gameRoomPersistence.validateSession(sessionId);
     }
+
+    public async getSocketBinding(sessionId: string): Promise<string | null> {
+        const data = await gameRoomPersistence.getSocketBinding(sessionId);
+        return data;
+    }
+
+    public async setSocketBinding(sessionId: string, socketId: string): Promise<void> {
+        await gameRoomPersistence.setSocketBinding(sessionId, socketId);
+    }
+
+    public async clearSocketBinding(sessionId: string): Promise<void> {
+        await gameRoomPersistence.clearSocketBinding(sessionId);
+    }
+
 }
 
 export const gameRoomService = new GameRoomService();
