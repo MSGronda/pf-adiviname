@@ -135,7 +135,7 @@ export class GameRoomPersistence {
         }
     }
 
-    public async storeSession(sessionId: string, data: { roomCode: string, nickname: string, isAdmin: boolean }) {
+    public async storeSession(sessionId: string, data: { roomCode: string, nickname: string, isAdmin: boolean, used: boolean }) {
         await redis.set(`session:${sessionId}`, JSON.stringify(data), 'EX', 3600); // 1 hour TTL
     }
 
