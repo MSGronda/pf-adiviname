@@ -2,6 +2,7 @@ import redis from "../database/redis_client";
 import {
     FailedToCreateRoomException,
     GameRoomDoesNotExistException,
+    GameRoomIsNotJoinableException,
     InvalidJoinGameTokenException,
     NicknameAlreadyInUseException
 } from "../exceptions/game_room_exceptions";
@@ -20,6 +21,9 @@ export class GameRoomPersistence {
     }
     private generatePlayersInfoKey(code: string) {
         return `${ROOM_PREFIX}:${code}:players`
+    }
+    private generateGameInfoKey(code: string) {
+        return `${ROOM_PREFIX}:${code}:game`
     }
 
     private generateRandomIdx(): string {
@@ -48,15 +52,17 @@ export class GameRoomPersistence {
             const code = this.generateRandomCode();
             const metaInfo = this.generateMetaInfoKey(code);
             const playersInfo = this.generatePlayersInfoKey(code);
+            const gameInfo = this.generateGameInfoKey(code);
 
             // Usamos multi para poder fijarnos si existe y luego insert, si es que no existe.
             // Esto evitas race conditions dado que se hace de forma atomica. 
             const multi = redis.multi();
 
             multi.hsetnx(metaInfo, "admin", username);
-            multi.hsetnx(metaInfo, "secret_key", this.generateRandomIdx());
+            // multi.hsetnx(metaInfo, "secret_key", this.generateRandomIdx());
             multi.hsetnx(metaInfo, "deckId", deckId.toString());
             multi.hsetnx(playersInfo, username, GameRoomUserType.ADMIN);
+            multi.hsetnx(gameInfo, "state", "lobby");
 
             const results = await multi.exec();
 
@@ -107,6 +113,7 @@ export class GameRoomPersistence {
 
     public async joinRoom(code: string, username: string): Promise<void> {
         const playersInfo = this.generatePlayersInfoKey(code);
+        const gameInfo = this.generateGameInfoKey(code);
 
         // Lo hacemos todo de una, de forma atomica usando Lua (si o si hay que hacerlo asi)
         const result = await redis.eval(
@@ -114,10 +121,17 @@ export class GameRoomPersistence {
             if redis.call('EXISTS', KEYS[1]) == 0 then
                 return 0  -- Room does not exist
             end
+
+            local state = redis.call('HGET', KEYS[2], 'state')
+            if state ~= 'lobby' then
+                return 3  -- Invalid state
+            end
+
             local result = redis.call('HSETNX', KEYS[1], ARGV[1], ARGV[2])
             return result == 1 and 1 or 2`,
-            1,
+            2,
             playersInfo,
+            gameInfo,
             username,
             GameRoomUserType.PLAYER
         );
@@ -127,6 +141,8 @@ export class GameRoomPersistence {
                 throw new GameRoomDoesNotExistException();
             case 2:
                 throw new NicknameAlreadyInUseException();
+            case 3:
+                throw new GameRoomIsNotJoinableException();
             case 1:
                 this.logger.info(`Player joined room. [code=${code}, username=${username}]`);
                 break;
@@ -166,6 +182,30 @@ export class GameRoomPersistence {
 
     public async clearSocketBinding(sessionId: string): Promise<void>  {
         await redis.del(`session:${sessionId}:socket`);
+    }
+
+    public async setRoomState(roomCode: string, state: string): Promise<void> {
+        const key = this.generateGameInfoKey(roomCode);
+        await redis.hset(key, 'state', state);
+    }
+
+    public async generateSecretCardId(roomCode: string): Promise<string> {
+        const key = this.generateGameInfoKey(roomCode);
+        const secretCardId = this.generateRandomIdx();
+
+        await redis.hset(key, 'secret_key', secretCardId);
+
+        return secretCardId;
+    }
+
+    public async selectGameMaster(roomCode: string): Promise<string | null> {
+        const key = this.generatePlayersInfoKey(roomCode)
+        const usernames = await redis.hkeys(key); // gets all field names (usernames)
+
+        if (usernames.length === 0) return null;
+
+        const randomIndex = Math.floor(Math.random() * usernames.length);
+        return usernames[randomIndex];
     }
 
 }

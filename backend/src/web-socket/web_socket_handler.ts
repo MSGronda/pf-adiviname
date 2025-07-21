@@ -157,7 +157,7 @@ export class WebSocketHandler {
       return;
     }
 
-    room.startGame();
+    room.startGame(gameRoomService);
     // TODO: pass game data (cards, secret, chosen game master, etc.)
     room.broadcast(WSEvents.GAME_STARTED, {})
   }

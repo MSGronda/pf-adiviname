@@ -1,4 +1,5 @@
 import { Socket } from 'socket.io';
+import { GameRoomService } from '../services/game_room_service';
 
 export type Player = {
   socket: Socket;
@@ -16,6 +17,8 @@ export class Room {
   adminSocketId: string | null = null;
 
   state: RoomState = RoomState.Lobby;
+  secretCardId: string | null = null;
+  gameMasterSocketId: string | null = null;
 
   constructor(code: string) {
     this.code = code;
@@ -59,12 +62,38 @@ export class Room {
     return this.players.size === 0;
   }
 
-  // TODO: Also modify the redis to reflect this
-  startGame() {
+  async startGame(gameRoomService: GameRoomService) {
+    // Set game as started (so no new players can join)
     this.state = RoomState.InGame;
+    await gameRoomService.setRoomState(this.code, RoomState.InGame);
+
+    // Generate secret card id
+    const secretCardId = await gameRoomService.generateSecretCardId(this.code);
+    this.secretCardId = secretCardId;
+
+    // Select game master
+    const gameMaster = await gameRoomService.selectGameMaster(this.code);
+    if (!gameMaster) {
+      // TODO: Que pingo hacemos aca
+      console.error('No game master found');
+      return;
+    }
+    this.gameMasterSocketId = this.getGameMasterSocketId(gameMaster);
+
+    // Send game data to all players
+    
   }
 
   isJoinable() {
     return this.state === RoomState.Lobby;
+  }
+
+  getGameMasterSocketId(gameMasterNickname: string) {
+    for (const player of this.players.values()) {
+      if (player.nickname === gameMasterNickname) {
+        return player.socket.id;
+      }
+    }
+    return null;
   }
 }

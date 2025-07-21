@@ -86,6 +86,20 @@ export class GameRoomService {
         await gameRoomPersistence.clearSocketBinding(sessionId);
     }
 
+    public async setRoomState(roomCode: string, state: string): Promise<void> {
+        await gameRoomPersistence.setRoomState(roomCode, state);
+    }
+
+    public async generateSecretCardId(roomCode: string): Promise<string> {
+        const secretCardId = await gameRoomPersistence.generateSecretCardId(roomCode);
+        return secretCardId;
+    }
+
+    public async selectGameMaster(roomCode: string): Promise<string | null> {
+        const gameMaster = await gameRoomPersistence.selectGameMaster(roomCode);
+        return gameMaster;
+    }
+
 }
 
 export const gameRoomService = new GameRoomService();
