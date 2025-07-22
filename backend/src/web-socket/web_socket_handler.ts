@@ -2,8 +2,10 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Room } from './room';
 import { WSEvents } from './wsEvents';
 import { gameRoomService } from '../services/game_room_service';
+import { DeckService } from '../services/deck_service';
 import { GameRoomDoesNotExistException, InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
+import { GamePhase } from '../models/game_room';
 
 export class WebSocketHandler {
   private logger = logger.child({ label: this.constructor.name });
@@ -39,6 +41,16 @@ export class WebSocketHandler {
     socket.on(WSEvents.START_GAME, async () => {
       this.logger.debug(`START_GAME event recieved [socketId=${socket.id}]`)
       await this.handleStartGame(socket);
+    })
+
+    socket.on(WSEvents.SELECT_HINT, async ({ hint }) => {
+      this.logger.debug(`SELECT_HINT event received [socketId=${socket.id}, hint=${hint}]`);
+      await this.handleSelectHint(socket, hint);
+    } )
+
+    socket.on(WSEvents.VOTE_CARD, async ({ cardId }) => {
+      this.logger.debug(`VOTE_CARD event received [socketId=${socket.id}, cardId=${cardId}]`);
+      await this.handleVoteCard(socket, cardId);
     })
 
     socket.on('disconnect', () => {
@@ -157,9 +169,59 @@ export class WebSocketHandler {
       return;
     }
 
-    room.startGame(gameRoomService);
-    // TODO: pass game data (cards, secret, chosen game master, etc.)
-    room.broadcast(WSEvents.GAME_STARTED, {})
+    room.startGame();
+    // room.broadcast(WSEvents.GAME_STARTED, {})
+  }
+
+  private async handleSelectHint(socket: Socket, hint: string) {
+    const room = this.socketToRoom.get(socket.id);
+    if (!room) return;
+
+    if (socket.id !== room.gameMasterSocket?.id) {
+      socket.emit(WSEvents.ERROR, { message: "Solo el Game Master puede seleccionar pistas." });
+      return;
+    }
+
+    const currentPhase = await gameRoomService.getRoomPhase(room.code);
+    if (currentPhase !== GamePhase.WaitingForHint) {
+      socket.emit(WSEvents.ERROR, { message: "No se puede seleccionar una pista en esta fase." });
+      return;
+    }
+
+    const hintIndex = await gameRoomService.pushSelectedHint(room.code, hint);
+    await gameRoomService.setRoomPhase(room.code, GamePhase.HintSelected);
+    room.broadcast(WSEvents.HINT_SELECTED, { hintIndex, hint });
+
+    // Small pause before discussion
+    setTimeout(() => {
+      gameRoomService.setRoomPhase(room.code, GamePhase.DiscussionTime);
+      room.broadcast(WSEvents.DISCUSSION_TIME, {});
+
+      setTimeout(() => {
+        room.startVotingPhase(); // as before
+      }, 30000);
+    }, 2000);
+  }
+
+  private async handleVoteCard(socket: Socket, cardId: string) {
+    const room = this.socketToRoom.get(socket.id);
+    if (!room) return;
+
+    if (socket.id === room.gameMasterSocket?.id) {
+      socket.emit(WSEvents.ERROR, { message: "El game master no puede votar cartas" });
+      return;
+    }
+
+    // Check voting phase
+    const currentPhase = await gameRoomService.getRoomPhase(room.code);
+    if (currentPhase !== GamePhase.VotingTime) {
+      socket.emit(WSEvents.ERROR, { message: "No se puede seleccionar una carta en esta fase." });
+      return;
+    }
+
+    // save vote to redis and memory
+
+    // broadcast to the rest the voted card
   }
 
   private async handleDisconnect(socket: Socket) {

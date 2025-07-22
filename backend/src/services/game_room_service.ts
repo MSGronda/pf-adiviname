@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import Environment from '../environment/environment';
 import { InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
-import { GameRoom, JoinGameToken } from '../models/game_room';
+import { GamePhase, GameRoom, JoinGameToken } from '../models/game_room';
 import { gameRoomPersistence } from "../persistence/game_room_persistence";
 
 const JWT_SECRET = Environment.jwtSecret;
@@ -90,6 +90,22 @@ export class GameRoomService {
         await gameRoomPersistence.setRoomState(roomCode, state);
     }
 
+    public async initializeGameFlow(roomCode: string): Promise<void> {
+        gameRoomPersistence.initializeGameFlow(roomCode);
+    }
+
+    public async getRoomPhase(roomCode: string): Promise<GamePhase | null>{
+        return gameRoomPersistence.getRoomPhase(roomCode);
+    }
+
+    public async setRoomPhase(roomCode: string, phase: GamePhase): Promise<void>{
+        gameRoomPersistence.setRoomPhase(roomCode, phase);
+    }
+
+    public async pushSelectedHint(roomCode: string, hint: string): Promise<number> {
+        return gameRoomPersistence.pushSelectedHint(roomCode, hint)
+    }
+
     public async generateSecretCardId(roomCode: string): Promise<string> {
         const secretCardId = await gameRoomPersistence.generateSecretCardId(roomCode);
         return secretCardId;
@@ -98,6 +114,10 @@ export class GameRoomService {
     public async selectGameMaster(roomCode: string): Promise<string | null> {
         const gameMaster = await gameRoomPersistence.selectGameMaster(roomCode);
         return gameMaster;
+    }
+
+    public async getDeckId(roomCode: string): Promise<string | null> {
+        return await gameRoomPersistence.getDeckId(roomCode);
     }
 
 }

@@ -7,7 +7,7 @@ import {
     NicknameAlreadyInUseException
 } from "../exceptions/game_room_exceptions";
 import logger from "../logger/logger";
-import { GameRoom, GameRoomMetaInfo, GameRoomPlayer, GameRoomUserType } from "../models/game_room";
+import { GamePhase, GameRoom, GameRoomMetaInfo, GameRoomPlayer, GameRoomUserType } from "../models/game_room";
 
 const ROOM_PREFIX = 'room';
 const MAX_ROOM_JOIN_ATTEMPTS = 5;
@@ -189,6 +189,46 @@ export class GameRoomPersistence {
         await redis.hset(key, 'state', state);
     }
 
+    public async initializeGameFlow(roomCode: string): Promise<void> {
+        const key = this.generateGameInfoKey(roomCode);
+        await redis.hset(key, [
+            'phase', GamePhase.WaitingForHint,
+            'currentHintIndex', 0,
+            'selectedHints', JSON.stringify([])
+        ]);
+    }
+
+    public async getRoomPhase(roomCode: string): Promise<GamePhase | null> {
+        const key = this.generateGameInfoKey(roomCode);
+        const phase = await redis.hget(key, 'phase');
+        return phase as GamePhase | null;
+    }
+
+    public async setRoomPhase(roomCode: string, phase: GamePhase): Promise<void> {
+        const key = this.generateGameInfoKey(roomCode);
+        await redis.hset(key, 'phase', phase);
+    }
+
+
+    public async pushSelectedHint(roomCode: string, hint: string): Promise<number> {
+        const key = this.generateGameInfoKey(roomCode);
+      
+        // Retrieve current hints
+        const raw = await redis.hget(key, 'selectedHints');
+        const hints = raw ? JSON.parse(raw) : [];
+      
+        // Add the new hint
+        hints.push(hint);
+      
+        // Save the updated list
+        await redis.hset(key, 'selectedHints', JSON.stringify(hints));
+      
+        // Update hint index (optional, only if you need it for something else)
+        await redis.hincrby(key, 'currentHintIndex', 1);
+      
+        return hints.length - 1; // return the index of the new hint
+    }
+
     public async generateSecretCardId(roomCode: string): Promise<string> {
         const key = this.generateGameInfoKey(roomCode);
         const secretCardId = this.generateRandomIdx();
@@ -207,6 +247,15 @@ export class GameRoomPersistence {
         const randomIndex = Math.floor(Math.random() * usernames.length);
         return usernames[randomIndex];
     }
+
+    public async getDeckId(roomCode: string): Promise<string | null> {
+        const key = this.generateMetaInfoKey(roomCode)
+
+        const deckId = await redis.hget(key, "deckId");
+        return deckId;
+    }
+
+
 
 }
 

@@ -1,5 +1,8 @@
 import { Socket } from 'socket.io';
-import { GameRoomService } from '../services/game_room_service';
+import { gameRoomService } from '../services/game_room_service';
+import { DeckService } from '../services/deck_service';
+import { Deck } from '../models/cards';
+import { WSEvents } from './wsEvents';
 
 export type Player = {
   socket: Socket;
@@ -18,7 +21,9 @@ export class Room {
 
   state: RoomState = RoomState.Lobby;
   secretCardId: string | null = null;
-  gameMasterSocketId: string | null = null;
+  gameMasterUsername: string | null = null;
+  gameMasterSocket: Socket | null = null;
+  deck: Deck | null = null;
 
   constructor(code: string) {
     this.code = code;
@@ -58,42 +63,72 @@ export class Room {
     }
   }
 
+  getInGameState() {
+    return {
+      gameMaster: {
+        nickname: this.gameMasterUsername,
+        socketId: this.gameMasterSocket?.id,
+        isAdmin: this.gameMasterSocket ? this.isAdmin(this.gameMasterSocket) : false
+      },
+      deck: {
+        id: this.deck?.id,
+        title: this.deck?.title,
+        theme: this.deck?.theme,
+        cards: this.deck?.cards,
+        hints: this.deck?.hints,
+      }
+    }
+  }
+
   isEmpty() {
     return this.players.size === 0;
   }
 
-  async startGame(gameRoomService: GameRoomService) {
+  async startGame() {
     // Set game as started (so no new players can join)
     this.state = RoomState.InGame;
     await gameRoomService.setRoomState(this.code, RoomState.InGame);
+    await gameRoomService.initializeGameFlow(this.code);
 
     // Generate secret card id
     const secretCardId = await gameRoomService.generateSecretCardId(this.code);
     this.secretCardId = secretCardId;
 
     // Select game master
-    const gameMaster = await gameRoomService.selectGameMaster(this.code);
-    if (!gameMaster) {
+    this.gameMasterUsername = await gameRoomService.selectGameMaster(this.code);
+    if (!this.gameMasterUsername) {
       // TODO: Que pingo hacemos aca
       console.error('No game master found');
       return;
     }
-    this.gameMasterSocketId = this.getGameMasterSocketId(gameMaster);
+    this.gameMasterSocket = this.getGameMasterSocket(this.gameMasterUsername);
+
+    // Get deck cards and hints
+    const deckId = await gameRoomService.getDeckId(this.code);
+    this.deck = await DeckService.getDeck(Number(deckId))
 
     // Send game data to all players
-    
+    // return this.getInGameState();
+    this.broadcast( WSEvents.GAME_STARTED ,this.getInGameState())
+
+    // Send secret card to game master
+    this.gameMasterSocket?.emit(WSEvents.SECRET_CARD, {secretCardId: this.secretCardId} )
   }
 
   isJoinable() {
     return this.state === RoomState.Lobby;
   }
 
-  getGameMasterSocketId(gameMasterNickname: string) {
+  getGameMasterSocket(gameMasterNickname: string) {
     for (const player of this.players.values()) {
       if (player.nickname === gameMasterNickname) {
-        return player.socket.id;
+        return player.socket;
       }
     }
     return null;
+  }
+
+  startVotingPhase() {
+    // set phase to voting
   }
 }

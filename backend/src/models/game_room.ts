@@ -24,3 +24,12 @@ export interface JoinGameToken {
     sessionId: string;
     isAdmin: boolean;
 }
+
+export enum GamePhase {
+    WaitingForHint = 'waiting_for_hint',         // Game master must select a hint
+    HintSelected = 'hint_selected',              // A hint was selected, about to move to discussion
+    DiscussionTime = 'discussion_time',          // All players discuss what cards to discard
+    VotingTime = 'voting_time',                  // Players vote on which cards to discard
+    RoundResults = 'round_results',              // Discard cards if quorum reached
+    GameOver = 'game_over'                       // Final state after last round
+  }
