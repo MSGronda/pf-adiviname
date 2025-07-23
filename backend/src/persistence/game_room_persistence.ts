@@ -26,6 +26,10 @@ export class GameRoomPersistence {
         return `${ROOM_PREFIX}:${code}:game`
     }
 
+    private generateVoteInfoKey(code: string) {
+        return `${ROOM_PREFIX}:${code}:votes`
+    }
+
     private generateRandomIdx(): string {
         const letters = ['A', 'B', 'C', 'D'];
         const numbers = ['1', '2', '3', '4'];
@@ -255,6 +259,42 @@ export class GameRoomPersistence {
         return deckId;
     }
 
+    public async pushVoteCard(roomCode: string, socketId: string, cardId: string): Promise<void> {
+        const key = this.generateVoteInfoKey(roomCode);
+        const existingVotesJson = await redis.hget(key, socketId);
+
+        let votes: string[] = existingVotesJson ? JSON.parse(existingVotesJson) : [];
+
+        if (!votes.includes(cardId)) {
+            votes.push(cardId);
+            await redis.hset(key, socketId, JSON.stringify(votes));
+        }
+    }
+
+    public async deleteVoteCard(roomCode: string, socketId: string, cardId: string): Promise<void> {
+        const key = this.generateVoteInfoKey(roomCode);
+
+        const existingVotesJson = await redis.hget(key, socketId);
+
+        if (!existingVotesJson) return;
+
+        let votes: string[] = JSON.parse(existingVotesJson);
+        const updatedVotes = votes.filter(v => v !== cardId);
+
+        if (updatedVotes.length === 0) {
+            await redis.hdel(key, socketId); // remove empty field
+        } else {
+            await redis.hset(key, socketId, JSON.stringify(updatedVotes));
+        }
+
+    }
+
+    public async clearVotes(roomCode: string): Promise<void> {
+        const key = this.generateVoteInfoKey(roomCode);
+
+        // Delete the Redis key that stores the votes for this room
+        await redis.del(key);
+    }
 
 
 }

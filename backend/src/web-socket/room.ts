@@ -3,6 +3,7 @@ import { gameRoomService } from '../services/game_room_service';
 import { DeckService } from '../services/deck_service';
 import { Deck } from '../models/cards';
 import { WSEvents } from './wsEvents';
+import { GamePhase } from '../models/game_room';
 
 export type Player = {
   socket: Socket;
@@ -20,10 +21,13 @@ export class Room {
   adminSocketId: string | null = null;
 
   state: RoomState = RoomState.Lobby;
+  phase: GamePhase | null = null;
   secretCardId: string | null = null;
   gameMasterUsername: string | null = null;
   gameMasterSocket: Socket | null = null;
   deck: Deck | null = null;
+
+  private votes: Map<string, Set<string>> = new Map(); // socketId -> Set<cardId>
 
   constructor(code: string) {
     this.code = code;
@@ -87,6 +91,7 @@ export class Room {
   async startGame() {
     // Set game as started (so no new players can join)
     this.state = RoomState.InGame;
+    this.phase = GamePhase.WaitingForHint
     await gameRoomService.setRoomState(this.code, RoomState.InGame);
     await gameRoomService.initializeGameFlow(this.code);
 
@@ -108,7 +113,6 @@ export class Room {
     this.deck = await DeckService.getDeck(Number(deckId))
 
     // Send game data to all players
-    // return this.getInGameState();
     this.broadcast( WSEvents.GAME_STARTED ,this.getInGameState())
 
     // Send secret card to game master
@@ -128,7 +132,55 @@ export class Room {
     return null;
   }
 
-  startVotingPhase() {
+  async startVotingPhase() {
+    // Clear all votes
+    this.clearVotes()
+    await gameRoomService.clearVotes(this.code)
+
     // set phase to voting
+    this.phase = GamePhase.VotingTime
+    await gameRoomService.setRoomPhase(this.code, GamePhase.VotingTime)
+
+    setTimeout(() => {
+      this.endVotingPhase()
+    }, 30000)
+  }
+
+  async endVotingPhase() {
+
+  }
+
+
+  // -------------- VOTES METHODS --------------
+
+  voteCard(socketId: string, cardId: string, selected: boolean) {
+    if (selected) {
+      this.pushVoteCard(socketId, cardId)
+    } else {
+      this.pushUnvoteCard(socketId, cardId)
+    }
+  }
+
+
+  pushVoteCard(socketId: string, cardId: string) {
+    if (!this.votes.has(socketId)) this.votes.set(socketId, new Set());
+    this.votes.get(socketId)!.add(cardId);
+  }
+
+  pushUnvoteCard(socketId: string, cardId: string) {
+      const userVotes = this.votes.get(socketId);
+      userVotes?.delete(cardId);
+  }
+
+  getVotes(): Record<string, string[]> {
+      const result: Record<string, string[]> = {};
+      for (const [socketId, votes] of this.votes.entries()) {
+          result[socketId] = Array.from(votes);
+      }
+      return result;
+  }
+
+  clearVotes() {
+      this.votes.clear();
   }
 }

@@ -120,6 +120,18 @@ export class GameRoomService {
         return await gameRoomPersistence.getDeckId(roomCode);
     }
 
+    public async voteCard(roomCode: string, socketId: string, cardId: string, selected: boolean): Promise<void> {
+        if (selected) {
+            gameRoomPersistence.pushVoteCard(roomCode, socketId, cardId);
+        }else {
+            gameRoomPersistence.deleteVoteCard(roomCode, socketId, cardId);
+        }
+    }
+
+    public async clearVotes(roomCode: string): Promise<void> {
+        gameRoomPersistence.clearVotes(roomCode);
+    }
+
 }
 
 export const gameRoomService = new GameRoomService();

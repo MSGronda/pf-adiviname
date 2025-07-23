@@ -48,9 +48,9 @@ export class WebSocketHandler {
       await this.handleSelectHint(socket, hint);
     } )
 
-    socket.on(WSEvents.VOTE_CARD, async ({ cardId }) => {
+    socket.on(WSEvents.VOTE_CARD, async ({ cardId, selected }) => {
       this.logger.debug(`VOTE_CARD event received [socketId=${socket.id}, cardId=${cardId}]`);
-      await this.handleVoteCard(socket, cardId);
+      await this.handleVoteCard(socket, cardId, selected);
     })
 
     socket.on('disconnect', () => {
@@ -189,6 +189,7 @@ export class WebSocketHandler {
     }
 
     const hintIndex = await gameRoomService.pushSelectedHint(room.code, hint);
+    room.phase = GamePhase.HintSelected;
     await gameRoomService.setRoomPhase(room.code, GamePhase.HintSelected);
     room.broadcast(WSEvents.HINT_SELECTED, { hintIndex, hint });
 
@@ -198,12 +199,13 @@ export class WebSocketHandler {
       room.broadcast(WSEvents.DISCUSSION_TIME, {});
 
       setTimeout(() => {
-        room.startVotingPhase(); // as before
+        room.startVotingPhase();
       }, 30000);
     }, 2000);
   }
 
-  private async handleVoteCard(socket: Socket, cardId: string) {
+  // Variable selected is for determining if the player voted for the card or undid it
+  private async handleVoteCard(socket: Socket, cardId: string, selected: boolean) {
     const room = this.socketToRoom.get(socket.id);
     if (!room) return;
 
@@ -220,8 +222,15 @@ export class WebSocketHandler {
     }
 
     // save vote to redis and memory
+    await gameRoomService.voteCard(room.code, socket.id, cardId, selected);
+    room.voteCard(socket.id, cardId, selected)
 
     // broadcast to the rest the voted card
+    room.broadcast(WSEvents.CARD_VOTED, {
+      socketId: socket.id,
+      cardId: cardId,
+      selected: selected
+    })
   }
 
   private async handleDisconnect(socket: Socket) {
