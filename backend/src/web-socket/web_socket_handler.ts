@@ -82,14 +82,14 @@ export class WebSocketHandler {
         this.logger.info(`Created new room instance [roomCode=${roomCode}]`);
       }
 
-      room.addPlayer(socket, nickname, isAdmin);
+      room.addPlayer(socket, isAdmin);
       this.socketToRoom.set(socket.id, room); // Track which room this socket belongs to
 
       this.logger.info(`Player joined room [roomCode=${roomCode}, nickname=${nickname}, socketId=${socket.id}]`);
 
       // Send to specific socket that he joined
       socket.emit(WSEvents.JOINED, { roomCode });
-      socket.emit(WSEvents.LOBBY_STATE, room.getLobbyState());
+      socket.emit(WSEvents.LOBBY_STATE, await room.getLobbyState());
 
       // Notify rest of users that another joined
       room.broadcast(WSEvents.USER_JOINED, { nickname: nickname, socketId: socket.id, isAdmin: false }, socket);
@@ -144,33 +144,40 @@ export class WebSocketHandler {
       this.logger.info(`Recreated in-memory room during reconnect [roomCode=${roomCode}]`);
     }
 
-    room.addPlayer(socket, nickname, isAdmin);
+    // Add player socket to room and in redis
+    room.addPlayer(socket, isAdmin);
+    await gameRoomService.addPlayerToRoom(room.code, nickname, isAdmin )
+
+    // set socket binding just like in handle join room
+    socket.data.sessionId = sessionId;
+    await gameRoomService.setSocketBinding(sessionId, socket.id)
+
     this.socketToRoom.set(socket.id, room);
 
     this.logger.info(`Player reconnected [roomCode=${roomCode}, nickname=${nickname}, socketId=${socket.id}]`);
 
     socket.emit(WSEvents.RECONNECTED, { roomCode });
-    socket.emit(WSEvents.LOBBY_STATE, room.getLobbyState());
+    socket.emit(WSEvents.LOBBY_STATE, await room.getLobbyState());
 
     room.broadcast(WSEvents.USER_JOINED, { nickname, socketId: socket.id, isAdmin }, socket);
   }
 
   private async handleStartGame(socket: Socket) {
     const room = this.socketToRoom.get(socket.id);
-    const isAdmin = room?.adminSocketId === socket.id
+    if (!room) return;
 
-    if (!isAdmin) {
+    if (!room.isAdmin(socket)) {
       socket.emit(WSEvents.ERROR, { message: "Solo el admin puede iniciar la partida." });
       return;
     }
 
-    if (room.players.size < 2) {
+    const players = await gameRoomService.getGameRoomPlayers(room.code)
+    if ( players.length < 2) {
       socket.emit(WSEvents.ERROR, { message: "Se necesitan al menos 2 jugadores para comenzar." });
       return;
     }
 
-    room.startGame();
-    // room.broadcast(WSEvents.GAME_STARTED, {})
+    await room.startGame();
   }
 
   private async handleSelectHint(socket: Socket, hint: string) {
@@ -189,7 +196,6 @@ export class WebSocketHandler {
     }
 
     const hintIndex = await gameRoomService.pushSelectedHint(room.code, hint);
-    room.phase = GamePhase.HintSelected;
     await gameRoomService.setRoomPhase(room.code, GamePhase.HintSelected);
     room.broadcast(WSEvents.HINT_SELECTED, { hintIndex, hint });
 
@@ -198,8 +204,8 @@ export class WebSocketHandler {
       gameRoomService.setRoomPhase(room.code, GamePhase.DiscussionTime);
       room.broadcast(WSEvents.DISCUSSION_TIME, {});
 
-      setTimeout(() => {
-        room.startVotingPhase();
+      setTimeout(async () => {
+        await room.startVotingPhase();
       }, 30000);
     }, 2000);
   }
@@ -223,7 +229,6 @@ export class WebSocketHandler {
 
     // save vote to redis and memory
     await gameRoomService.voteCard(room.code, socket.id, cardId, selected);
-    room.voteCard(socket.id, cardId, selected)
 
     // broadcast to the rest the voted card
     room.broadcast(WSEvents.CARD_VOTED, {
@@ -234,29 +239,30 @@ export class WebSocketHandler {
   }
 
   private async handleDisconnect(socket: Socket) {
+    const sessionId = socket.data.sessionId;
+    if (!sessionId)
+      return;
+
     const room = this.socketToRoom.get(socket.id);
     if (!room) return;
 
     room.removePlayer(socket)
     this.socketToRoom.delete(socket.id)
 
-    if (room.isEmpty()) {
+    if (room.isEmpty()) { // Sin sockets en room
       this.logger.info(`Room is empty after disconnect, deleting [roomCode=${room.code}]`);
       this.activeRooms.delete(room.code)
     } else {
       this.logger.info(`Player left room [roomCode=${room.code}, socketId=${socket.id}]`);
       room.broadcast(WSEvents.USER_LEFT, { socketId: socket.id })
     }
-
-    const sessionId = socket.data.sessionId;
-    if (sessionId) {
-      const storedSocketId = await gameRoomService.getSocketBinding(sessionId);
-      if (storedSocketId === socket.id) {
-        await gameRoomService.clearSocketBinding(sessionId);
-        this.logger.debug(`Cleared socket mapping for session [sessionId=${sessionId}]`);
-      }
+   
+    const storedSocketId = await gameRoomService.getSocketBinding(sessionId);
+    if (storedSocketId === socket.id) {
+      await gameRoomService.clearSocketBinding(sessionId);
+      await gameRoomService.removePlayerFromRoom(room.code, sessionId);
+      this.logger.debug(`Removed player from Redis [sessionId=${sessionId}]`);
     }
   }
-
 }
 

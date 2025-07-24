@@ -155,6 +155,19 @@ export class GameRoomPersistence {
         }
     }
 
+    public async getGameRoomPlayers(roomCode: string): Promise<GameRoomPlayer[]> {
+        const playersKey = this.generatePlayersInfoKey(roomCode);
+
+        const playersMap = await redis.hgetall(playersKey);
+
+        const players: GameRoomPlayer[] = Object.entries(playersMap).map(([nickname, typeStr]) => ({
+            nickname,
+            type: Number(typeStr) as GameRoomUserType,
+        }));
+
+        return players;
+    }
+
     public async storeSession(sessionId: string, data: { roomCode: string, nickname: string, isAdmin: boolean, used: boolean }) {
         await redis.set(`session:${sessionId}`, JSON.stringify(data), 'EX', 3600); // 1 hour TTL
     }
@@ -174,6 +187,32 @@ export class GameRoomPersistence {
         // Marcar como usado
         session.used = true;
         await redis.set(`session:${sessionId}`, JSON.stringify(session), 'EX', 3600);
+    }
+
+
+    // This method is only used for the handle reconnect, given that they where disconnected, they have been removed
+    public async addPlayerToRoom(roomCode: string, nickname: string, isAdmin: boolean): Promise<void> {
+        const playersKey = this.generatePlayersInfoKey(roomCode);
+
+        const existingType = await redis.hget(playersKey, nickname);
+        if (existingType !== null) {
+            // TODO: cambiar a algo apropiado, nunca deberia pasar tho
+            throw new Error(`Player with nickname already exists in Redis [roomCode=${roomCode}, nickname=${nickname}]`);
+        }
+
+        const userType = isAdmin ? GameRoomUserType.ADMIN : GameRoomUserType.PLAYER;
+        await redis.hset(playersKey, nickname, userType);
+    }
+
+
+    public async removePlayerFromRoom(roomCode: string, sessionId: string): Promise<void> {
+        const session = await this.getSession(sessionId);
+        if (!session) return;
+
+
+        const players_key = this.generatePlayersInfoKey(roomCode);
+        const nickname = session.nickname;
+        await redis.hdel(players_key, nickname)
     }
 
     public async setSocketBinding(sessionId: string, socketId: string): Promise<void>{
@@ -243,13 +282,19 @@ export class GameRoomPersistence {
     }
 
     public async selectGameMaster(roomCode: string): Promise<string | null> {
-        const key = this.generatePlayersInfoKey(roomCode)
-        const usernames = await redis.hkeys(key); // gets all field names (usernames)
+        const playersKey = this.generatePlayersInfoKey(roomCode)
+        const gameKey = this.generateGameInfoKey(roomCode);
+
+        const usernames = await redis.hkeys(playersKey); // gets all field names (usernames)
 
         if (usernames.length === 0) return null;
 
         const randomIndex = Math.floor(Math.random() * usernames.length);
-        return usernames[randomIndex];
+        const selectedNickname = usernames[randomIndex];
+
+        await redis.hset(gameKey, 'gameMasterNickname', selectedNickname);
+
+        return selectedNickname;
     }
 
     public async getDeckId(roomCode: string): Promise<string | null> {

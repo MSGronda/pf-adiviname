@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import Environment from '../environment/environment';
 import { InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
-import { GamePhase, GameRoom, JoinGameToken } from '../models/game_room';
+import { GamePhase, GameRoom, GameRoomPlayer, JoinGameToken } from '../models/game_room';
 import { gameRoomPersistence } from "../persistence/game_room_persistence";
 
 const JWT_SECRET = Environment.jwtSecret;
@@ -40,6 +40,10 @@ export class GameRoomService {
         return { token };
     }
 
+    public async getGameRoomPlayers(roomCode: string): Promise<GameRoomPlayer[]> {
+        return gameRoomPersistence.getGameRoomPlayers(roomCode);
+    }
+
     private async storeSession(sessionId: string, data: { roomCode: string, nickname: string, isAdmin: boolean, used: boolean }) {
         await gameRoomPersistence.storeSession(sessionId, data);
     }
@@ -47,6 +51,14 @@ export class GameRoomService {
     public async getSession(sessionId: string) {
         const session = await gameRoomPersistence.getSession(sessionId);
         return session;
+    }
+
+    public async addPlayerToRoom(roomCode: string, nickname: string, isAdmin: boolean): Promise<void> {
+        gameRoomPersistence.addPlayerToRoom(roomCode, nickname, isAdmin);
+    }
+
+    public async removePlayerFromRoom(roomCode: string, sessionId: string): Promise<void> {
+        gameRoomPersistence.removePlayerFromRoom(roomCode, sessionId);
     }
 
     private createJoinGameToken(roomCode: string, nickname: string, isAdmin: boolean): { token: string, sessionId: string } {
@@ -112,8 +124,7 @@ export class GameRoomService {
     }
 
     public async selectGameMaster(roomCode: string): Promise<string | null> {
-        const gameMaster = await gameRoomPersistence.selectGameMaster(roomCode);
-        return gameMaster;
+        return gameRoomPersistence.selectGameMaster(roomCode);
     }
 
     public async getDeckId(roomCode: string): Promise<string | null> {
