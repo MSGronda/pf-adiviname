@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import Environment from '../environment/environment';
 import { InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
-import { GamePhase, GameRoom, GameRoomPlayer, JoinGameToken } from '../models/game_room';
+import { GamePhase, GameRoom, GameRoomPlayer, JoinGameToken, RoomVotes } from '../models/game_room';
 import { gameRoomPersistence } from "../persistence/game_room_persistence";
 
 const JWT_SECRET = Environment.jwtSecret;
@@ -118,9 +118,16 @@ export class GameRoomService {
         return gameRoomPersistence.pushSelectedHint(roomCode, hint)
     }
 
+    public async getHintsCount(roomCode: string): Promise<number | null> {
+        return gameRoomPersistence.getHintsCount(roomCode);
+    }
+
     public async generateSecretCardId(roomCode: string): Promise<string> {
-        const secretCardId = await gameRoomPersistence.generateSecretCardId(roomCode);
-        return secretCardId;
+        return gameRoomPersistence.generateSecretCardId(roomCode);
+    }
+
+    public async getSecretCardId(roomCode: string): Promise<string | null> {
+        return gameRoomPersistence.getSecretCardId(roomCode);
     }
 
     public async selectGameMaster(roomCode: string): Promise<string | null> {
@@ -141,6 +148,18 @@ export class GameRoomService {
 
     public async clearVotes(roomCode: string): Promise<void> {
         gameRoomPersistence.clearVotes(roomCode);
+    }
+
+    public async getAllVotes(roomCode: string): Promise<RoomVotes> {
+        return gameRoomPersistence.getAllVotes(roomCode);
+    }
+
+    public async addDiscardedCards(roomCode: string, discardedCards: string[]): Promise<void> {
+        gameRoomPersistence.addDiscardedCards(roomCode, discardedCards);
+    }
+
+    public async getDiscardedCards(roomCode: string): Promise<string[]> {
+        return gameRoomPersistence.getDiscardedCards(roomCode);
     }
 
 }

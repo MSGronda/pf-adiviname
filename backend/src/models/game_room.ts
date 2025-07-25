@@ -31,5 +31,9 @@ export enum GamePhase {
     DiscussionTime = 'discussion_time',          // All players discuss what cards to discard
     VotingTime = 'voting_time',                  // Players vote on which cards to discard
     RoundResults = 'round_results',              // Discard cards if quorum reached
-    GameOver = 'game_over'                       // Final state after last round
-  }
+    GameEnded = 'game_ended'                       // Final state after last round
+}
+
+export interface RoomVotes {
+    [socketId: string]: string[];
+}

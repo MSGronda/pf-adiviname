@@ -202,9 +202,10 @@ export class WebSocketHandler {
     // Small pause before discussion
     setTimeout(() => {
       gameRoomService.setRoomPhase(room.code, GamePhase.DiscussionTime);
-      room.broadcast(WSEvents.DISCUSSION_TIME, {});
+      room.broadcast(WSEvents.DISCUSSION_TIME, {timeLeft: 30});
 
       setTimeout(async () => {
+        // Waits 30 seconds then starts voting phase
         await room.startVotingPhase();
       }, 30000);
     }, 2000);

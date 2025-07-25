@@ -11,6 +11,8 @@ enum RoomState {
   InGame = 'in_game'
 }
 
+const TOTAL_CARD_AMOUNT = 16;
+
 export class Room {
   code: string;
   sockets: Map<string, Socket>;
@@ -123,10 +125,6 @@ export class Room {
     this.gameMasterSocket?.emit(WSEvents.SECRET_CARD, {secretCardId: secretCardId} )
   }
 
-  // isJoinable() {
-  //   return this.state === RoomState.Lobby;
-  // }
-
   async getGameMasterSocket(gameMasterNickname: string) {
     for (const socket of this.sockets.values()) {
       const sessionId = socket.data.sessionId;
@@ -147,13 +145,118 @@ export class Room {
 
     // set phase to voting
     await gameRoomService.setRoomPhase(this.code, GamePhase.VotingTime)
+    this.broadcast(WSEvents.VOTING_TIME, {timeLeft: 30});
 
     setTimeout(async () => {
+      // waits 30 seconds and then move to end voting phase
       await this.endVotingPhase()
     }, 30000)
   }
 
   async endVotingPhase() {
+    // set phase to round results
+    await gameRoomService.setRoomPhase(this.code, GamePhase.RoundResults);
+    this.broadcast(WSEvents.VOTING_ENDED, {})
 
+    // get all votes
+    const votesMap = await gameRoomService.getAllVotes(this.code);
+
+    // TODO: check that votes are from current players or assume they are?
+    const players = await gameRoomService.getGameRoomPlayers(this.code)
+    const votingUserCount = players.length - 1; // Game master doesn't vote
+
+    // Tally votes
+    const voteCounts: Record<string, number> = {}
+
+    for (const cardIds of Object.values(votesMap)) {
+      for (const cardId of cardIds) {
+        voteCounts[cardId] = (voteCounts[cardId] || 0) + 1;
+      }
+    }
+
+    const quorum = Math.floor(votingUserCount / 2) + 1;
+
+    const discardedThisRound: string[] = [];
+
+    for (const [cardId, count] of Object.entries(voteCounts)) {
+        if (count >= quorum) {
+          discardedThisRound.push(cardId);
+        }
+    }
+
+    if (discardedThisRound.length > 0 ){
+      await gameRoomService.addDiscardedCards(this.code, discardedThisRound);
+    }
+
+    // Broadcast results
+    const results = {
+        discarded: discardedThisRound,
+        totalVotes: voteCounts,
+        quorum,
+    };
+
+    this.broadcast(WSEvents.DISCARDED_CARDS, results);
+
+    // Was secret card discarded check
+    const secretCard = await gameRoomService.getSecretCardId(this.code);
+    if (!secretCard) {
+      // Todo que pingo hacemos, seria raro, tal vez cambiar algo de persistence
+      return;
+    }
+    if (discardedThisRound.includes(secretCard)) {
+      await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
+      this.broadcast(WSEvents.GAME_ENDED, { result: 'loss', secretCardId: secretCard });
+      return;
   }
+
+    setTimeout(() => {
+      this.startNextRound();
+    }, 5000);
+  }
+
+  async startNextRound(){
+    const currentHints = await gameRoomService.getHintsCount(this.code);
+
+    if (!currentHints){
+      // TODO que pingo hacemos aca?
+      return;
+    }
+
+    if (currentHints >= 5) {
+      // Game ended
+      await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
+      this.checkVictory();
+    } else {
+      await gameRoomService.setRoomPhase(this.code, GamePhase.WaitingForHint);
+      this.broadcast(WSEvents.NEXT_ROUND_STARTED, { round: currentHints + 1});
+    }
+  }
+
+  async checkVictory() {
+    const [discardedCards, secretCard] = await Promise.all([
+      gameRoomService.getDiscardedCards(this.code),
+      gameRoomService.getSecretCardId(this.code)
+    ]);
+
+    if (!secretCard){
+      return;
+    }
+
+
+    // First condition should never happen (should be interrupted in end voting phase)
+    if (discardedCards.includes(secretCard)) {
+      // Loss
+      this.broadcast(WSEvents.GAME_ENDED, {result: 'loss', secretCardId: secretCard})
+    } else if (discardedCards.length === TOTAL_CARD_AMOUNT - 1) {
+      // Win
+      this.broadcast(WSEvents.GAME_ENDED, {result: 'win', secretCardId: secretCard})
+    } else {
+      // The game shouldn't have ended yet
+      console.warn(
+        `Victory check called early for room ${this.code}. Discarded: ${discardedCards.length}`
+      );
+    }
+  }
+
+  
 }

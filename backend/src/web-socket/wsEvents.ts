@@ -17,6 +17,11 @@ export const WSEvents = {
     SECRET_CARD: 'secret_card',
     HINT_SELECTED: 'hint_selected',
     DISCUSSION_TIME: 'discussion_time',
+    VOTING_TIME: 'voting_time',
+    VOTING_ENDED: 'voting_ended',
     CARD_VOTED: 'card_voted',
+    DISCARDED_CARDS: 'discarded_cards',
+    NEXT_ROUND_STARTED: 'next_round_started',
+    GAME_ENDED: 'game_ended',
     ERROR: 'error',
 }
