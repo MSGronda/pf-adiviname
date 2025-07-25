@@ -2,7 +2,6 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Room } from './room';
 import { WSEvents } from './wsEvents';
 import { gameRoomService } from '../services/game_room_service';
-import { DeckService } from '../services/deck_service';
 import { GameRoomDoesNotExistException, InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
 import { GamePhase } from '../models/game_room';
@@ -48,9 +47,9 @@ export class WebSocketHandler {
       await this.handleSelectHint(socket, hint);
     } )
 
-    socket.on(WSEvents.VOTE_CARD, async ({ cardId, selected }) => {
+    socket.on(WSEvents.VOTE_CARD, async ({ nickname, cardId, selected }) => {
       this.logger.debug(`VOTE_CARD event received [socketId=${socket.id}, cardId=${cardId}]`);
-      await this.handleVoteCard(socket, cardId, selected);
+      await this.handleVoteCard(socket, nickname, cardId, selected);
     })
 
     socket.on('disconnect', () => {
@@ -157,7 +156,8 @@ export class WebSocketHandler {
     this.logger.info(`Player reconnected [roomCode=${roomCode}, nickname=${nickname}, socketId=${socket.id}]`);
 
     socket.emit(WSEvents.RECONNECTED, { roomCode });
-    socket.emit(WSEvents.LOBBY_STATE, await room.getLobbyState());
+    await room.sendReconnectionData(socket, nickname)
+    // socket.emit(WSEvents.LOBBY_STATE, await room.sendReconnectionData()); // TODO: change to return phase info (lobby, ingame etc.)
 
     room.broadcast(WSEvents.USER_JOINED, { nickname, socketId: socket.id, isAdmin }, socket);
   }
@@ -212,7 +212,7 @@ export class WebSocketHandler {
   }
 
   // Variable selected is for determining if the player voted for the card or undid it
-  private async handleVoteCard(socket: Socket, cardId: string, selected: boolean) {
+  private async handleVoteCard(socket: Socket, nickname: string, cardId: string, selected: boolean) {
     const room = this.socketToRoom.get(socket.id);
     if (!room) return;
 
@@ -229,11 +229,11 @@ export class WebSocketHandler {
     }
 
     // save vote to redis and memory
-    await gameRoomService.voteCard(room.code, socket.id, cardId, selected);
+    await gameRoomService.voteCard(room.code, nickname, cardId, selected);
 
     // broadcast to the rest the voted card
     room.broadcast(WSEvents.CARD_VOTED, {
-      socketId: socket.id,
+      nickname: nickname,
       cardId: cardId,
       selected: selected
     })

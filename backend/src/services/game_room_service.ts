@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import Environment from '../environment/environment';
 import { InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
-import { GamePhase, GameRoom, GameRoomPlayer, JoinGameToken, RoomVotes } from '../models/game_room';
+import { GamePhase, GameRoom, GameRoomPlayer, JoinGameToken, RoomState, RoomVotes } from '../models/game_room';
 import { gameRoomPersistence } from "../persistence/game_room_persistence";
 
 const JWT_SECRET = Environment.jwtSecret;
@@ -102,6 +102,10 @@ export class GameRoomService {
         await gameRoomPersistence.setRoomState(roomCode, state);
     }
 
+    public async getRoomState(roomCode: string): Promise<RoomState> {
+        return gameRoomPersistence.getRoomState(roomCode);
+    }
+
     public async initializeGameFlow(roomCode: string): Promise<void> {
         gameRoomPersistence.initializeGameFlow(roomCode);
     }
@@ -116,6 +120,10 @@ export class GameRoomService {
 
     public async pushSelectedHint(roomCode: string, hint: string): Promise<number> {
         return gameRoomPersistence.pushSelectedHint(roomCode, hint)
+    }
+
+    public async getHints(roomCode: string): Promise<string[]> {
+        return gameRoomPersistence.getHints(roomCode);
     }
 
     public async getHintsCount(roomCode: string): Promise<number | null> {
@@ -134,15 +142,15 @@ export class GameRoomService {
         return gameRoomPersistence.selectGameMaster(roomCode);
     }
 
-    public async getDeckId(roomCode: string): Promise<string | null> {
+    public async getDeckId(roomCode: string): Promise<number | null> {
         return await gameRoomPersistence.getDeckId(roomCode);
     }
 
-    public async voteCard(roomCode: string, socketId: string, cardId: string, selected: boolean): Promise<void> {
+    public async voteCard(roomCode: string, nickname: string, cardId: string, selected: boolean): Promise<void> {
         if (selected) {
-            gameRoomPersistence.pushVoteCard(roomCode, socketId, cardId);
+            gameRoomPersistence.pushVoteCard(roomCode, nickname, cardId);
         }else {
-            gameRoomPersistence.deleteVoteCard(roomCode, socketId, cardId);
+            gameRoomPersistence.deleteVoteCard(roomCode, nickname, cardId);
         }
     }
 

@@ -3,13 +3,10 @@ import { gameRoomService } from '../services/game_room_service';
 import { DeckService } from '../services/deck_service';
 import { Deck } from '../models/cards';
 import { WSEvents } from './wsEvents';
-import { GamePhase } from '../models/game_room';
+import { GamePhase, RoomState } from '../models/game_room';
 
 
-enum RoomState {
-  Lobby = 'lobby',
-  InGame = 'in_game'
-}
+
 
 const TOTAL_CARD_AMOUNT = 16;
 
@@ -93,6 +90,85 @@ export class Room {
     }
   }
 
+  async sendReconnectionData(socket: Socket, nickname: string) {
+    const status = await gameRoomService.getRoomState(this.code);
+
+    if (status === RoomState.Lobby) {
+      socket.emit(WSEvents.LOBBY_STATE, await this.getLobbyState());
+      return;
+    } 
+    // In game
+    const phase = await gameRoomService.getRoomPhase(this.code);
+    const deckId = await gameRoomService.getDeckId(this.code);
+    if (deckId === null){
+      return;
+    }
+    const deck = await DeckService.getDeck(deckId);
+    const discardedCards = await gameRoomService.getDiscardedCards(this.code);
+    const selectedHints = await gameRoomService.getHints(this.code);
+
+    const basePayload = {
+      phase,
+      deck,
+      discardedCards,
+      selectedHints,
+    };
+
+    switch (phase) {
+      case GamePhase.WaitingForHint:
+        socket.emit(WSEvents.GAME_STATE, basePayload);
+        break;
+
+      case GamePhase.HintSelected:
+      case GamePhase.DiscussionTime:
+        const selectedHint = selectedHints[selectedHints.length - 1]; // get last hint
+        socket.emit(WSEvents.GAME_STATE, {
+          ...basePayload,
+          selectedHint,
+        });
+        break;
+
+      case GamePhase.VotingTime:
+        const allVotes = await gameRoomService.getAllVotes(this.code);
+        const yourVotes = allVotes[nickname] || null;
+        socket.emit(WSEvents.GAME_STATE, {
+          ...basePayload,
+          votes: allVotes,
+          yourVotes,
+          // quorum: await gameRoomService.getQuorum(this.code),
+        });
+        break;
+
+      case GamePhase.RoundResults:
+        // Do we need something like this?
+        // const discardedThisRound = await gameRoomService.getLastRoundDiscards(this.code);
+        // socket.emit(WSEvents.GAME_STATE, {
+        //   ...basePayload,
+        //   discardedThisRound,
+        // });
+        socket.emit(WSEvents.GAME_STATE, basePayload);
+        break;
+
+      case GamePhase.GameEnded:
+        const secretCard = await gameRoomService.getSecretCardId(this.code);
+        if (!secretCard) {
+          // TODO change something idk
+          return;
+        }
+        const isVictory = this.isVictory(discardedCards, secretCard);
+        const result = {
+          result: isVictory ? 'win' : 'loss',
+          secretCardId: secretCard,
+        };
+
+        socket.emit(WSEvents.GAME_ENDED, {
+          ...basePayload,
+          result
+        });
+        break;
+    }
+  }
+
   isEmpty() {
     return this.sockets.size === 0;
   }
@@ -116,7 +192,10 @@ export class Room {
 
     // Get deck cards and hints
     const deckId = await gameRoomService.getDeckId(this.code);
-    const deck = await DeckService.getDeck(Number(deckId))
+    if (!deckId){
+      return;
+    }
+    const deck = await DeckService.getDeck(deckId)
 
     // Send game data to all players
     this.broadcast( WSEvents.GAME_STARTED ,this.getInGameState(gameMasterUsername, deck))
@@ -207,7 +286,7 @@ export class Room {
       await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
       this.broadcast(WSEvents.GAME_ENDED, { result: 'loss', secretCardId: secretCard });
       return;
-  }
+    }
 
     setTimeout(() => {
       this.startNextRound();
@@ -242,20 +321,26 @@ export class Room {
       return;
     }
 
+    const isVictory = this.isVictory(discardedCards, secretCard);
 
-    // First condition should never happen (should be interrupted in end voting phase)
-    if (discardedCards.includes(secretCard)) {
-      // Loss
-      this.broadcast(WSEvents.GAME_ENDED, {result: 'loss', secretCardId: secretCard})
-    } else if (discardedCards.length === TOTAL_CARD_AMOUNT - 1) {
-      // Win
+    if (isVictory) {
       this.broadcast(WSEvents.GAME_ENDED, {result: 'win', secretCardId: secretCard})
     } else {
-      // The game shouldn't have ended yet
-      console.warn(
-        `Victory check called early for room ${this.code}. Discarded: ${discardedCards.length}`
-      );
+      this.broadcast(WSEvents.GAME_ENDED, {result: 'loss', secretCardId: secretCard})
     }
+  }
+
+  isVictory(discardedCards: string[], secretCard: string): boolean {
+    if (discardedCards.includes(secretCard)) {
+      // Loss
+      return false;
+    } else if (discardedCards.length === TOTAL_CARD_AMOUNT - 1) {
+      // Win
+      return true;
+    }
+    // More than one card left, loss
+    return false
+      
   }
 
   

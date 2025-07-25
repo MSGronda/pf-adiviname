@@ -12,6 +12,7 @@ export const WSEvents = {
     USER_JOINED: 'user_joined',
     RECONNECTED: 'reconnected',
     LOBBY_STATE: 'lobby_state',
+    GAME_STATE: 'game_state',
     USER_LEFT: 'user_left',
     GAME_STARTED: 'game_started',
     SECRET_CARD: 'secret_card',

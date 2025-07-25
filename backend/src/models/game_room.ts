@@ -25,6 +25,11 @@ export interface JoinGameToken {
     isAdmin: boolean;
 }
 
+export enum RoomState {
+    Lobby = 'lobby',
+    InGame = 'in_game'
+}
+
 export enum GamePhase {
     WaitingForHint = 'waiting_for_hint',         // Game master must select a hint
     HintSelected = 'hint_selected',              // A hint was selected, about to move to discussion
@@ -35,5 +40,5 @@ export enum GamePhase {
 }
 
 export interface RoomVotes {
-    [socketId: string]: string[];
+    [nickname: string]: string[];
 }

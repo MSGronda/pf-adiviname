@@ -7,7 +7,7 @@ import {
     NicknameAlreadyInUseException
 } from "../exceptions/game_room_exceptions";
 import logger from "../logger/logger";
-import { GamePhase, GameRoom, GameRoomMetaInfo, GameRoomPlayer, GameRoomUserType, RoomVotes } from "../models/game_room";
+import { GamePhase, GameRoom, GameRoomMetaInfo, GameRoomPlayer, GameRoomUserType, RoomState, RoomVotes } from "../models/game_room";
 
 const ROOM_PREFIX = 'room';
 const MAX_ROOM_JOIN_ATTEMPTS = 5;
@@ -236,6 +236,16 @@ export class GameRoomPersistence {
         await redis.hset(key, 'state', state);
     }
 
+    public async getRoomState(roomCode: string): Promise<RoomState> {
+        const key = this.generateGameInfoKey(roomCode);
+        const state = await redis.hget(key, 'state')
+        if (state === null) {
+            // Todo handle correctly?
+            throw new Error('Room state not found');
+        }
+        return state as RoomState;
+    }
+
     public async initializeGameFlow(roomCode: string): Promise<void> {
         const key = this.generateGameInfoKey(roomCode);
         await redis.hset(key, [
@@ -274,6 +284,13 @@ export class GameRoomPersistence {
         await redis.hincrby(key, 'currentHintIndex', 1);
       
         return hints.length - 1; // return the index of the new hint
+    }
+
+    public async getHints(roomCode: string): Promise<string[]> {
+        const key = this.generateGameInfoKey(roomCode);
+        const raw = await redis.hget(key, 'selectedHints');
+        const hints = raw ? JSON.parse(raw) : [];
+        return hints;
     }
 
     public async getHintsCount(roomCode: string): Promise<number | null> {
@@ -316,14 +333,14 @@ export class GameRoomPersistence {
         return selectedNickname;
     }
 
-    public async getDeckId(roomCode: string): Promise<string | null> {
+    public async getDeckId(roomCode: string): Promise<number | null> {
         const key = this.generateMetaInfoKey(roomCode)
 
         const deckId = await redis.hget(key, "deckId");
-        return deckId;
+        return Number(deckId);
     }
 
-    public async pushVoteCard(roomCode: string, socketId: string, cardId: string): Promise<void> {
+    public async pushVoteCard(roomCode: string, nickname: string, cardId: string): Promise<void> {
         const voteInfoKey = this.generateVoteInfoKey(roomCode);
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
 
@@ -334,17 +351,17 @@ export class GameRoomPersistence {
             throw new Error("Cannot vote on a discarded card.");
         }
 
-        const existingVotesJson = await redis.hget(voteInfoKey, socketId);
+        const existingVotesJson = await redis.hget(voteInfoKey, nickname);
 
         let votes: string[] = existingVotesJson ? JSON.parse(existingVotesJson) : [];
 
         if (!votes.includes(cardId)) {
             votes.push(cardId);
-            await redis.hset(voteInfoKey, socketId, JSON.stringify(votes));
+            await redis.hset(voteInfoKey, nickname, JSON.stringify(votes));
         }
     }
 
-    public async deleteVoteCard(roomCode: string, socketId: string, cardId: string): Promise<void> {
+    public async deleteVoteCard(roomCode: string, nickname: string, cardId: string): Promise<void> {
         const voteInfoKey = this.generateVoteInfoKey(roomCode);
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
 
@@ -355,7 +372,7 @@ export class GameRoomPersistence {
             throw new Error("Cannot unvote a discarded card.");
         }
 
-        const existingVotesJson = await redis.hget(voteInfoKey, socketId);
+        const existingVotesJson = await redis.hget(voteInfoKey, nickname);
 
         if (!existingVotesJson) return;
 
@@ -363,9 +380,9 @@ export class GameRoomPersistence {
         const updatedVotes = votes.filter(v => v !== cardId);
 
         if (updatedVotes.length === 0) {
-            await redis.hdel(voteInfoKey, socketId); // remove empty field
+            await redis.hdel(voteInfoKey, nickname); // remove empty field
         } else {
-            await redis.hset(voteInfoKey, socketId, JSON.stringify(updatedVotes));
+            await redis.hset(voteInfoKey, nickname, JSON.stringify(updatedVotes));
         }
 
     }
@@ -384,11 +401,11 @@ export class GameRoomPersistence {
 
         const parsedVotes: RoomVotes = {};
 
-        for (const [socketId, votesJson] of Object.entries(rawVotes)) {
+        for (const [nickname, votesJson] of Object.entries(rawVotes)) {
             try {
-                parsedVotes[socketId] = JSON.parse(votesJson);
+                parsedVotes[nickname] = JSON.parse(votesJson);
             } catch {
-                parsedVotes[socketId] = []; // fallback if JSON is broken
+                parsedVotes[nickname] = []; // fallback if JSON is broken
             }
         }
 
