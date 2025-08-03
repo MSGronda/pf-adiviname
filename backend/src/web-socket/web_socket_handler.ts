@@ -2,6 +2,7 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { Room } from './room';
 import { WSEvents } from './wsEvents';
 import { gameRoomService } from '../services/game_room_service';
+import { DeckService } from '../services/deck_service';
 import { GameRoomDoesNotExistException, InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
 import { GamePhase } from '../models/game_room';
@@ -51,6 +52,16 @@ export class WebSocketHandler {
       this.logger.debug(`VOTE_CARD event received [socketId=${socket.id}, cardId=${cardId}]`);
       await this.handleVoteCard(socket, nickname, cardId, selected);
     })
+
+    socket.on(WSEvents.GET_PLAYERS, async () => {
+      this.logger.debug(`GET_PLAYERS event received [socketId=${socket.id}]`);
+      await this.handleGetPlayers(socket);
+    });
+
+    socket.on(WSEvents.LEAVE_GAME, async () => {
+      this.logger.debug(`LEAVE_GAME event received [socketId=${socket.id}]`);
+      await this.handleLeaveGame(socket);
+    });
 
     socket.on('disconnect', () => {
       this.logger.info(`Client disconnected [socketId=${socket.id}]`);
@@ -137,10 +148,26 @@ export class WebSocketHandler {
 
     let room = this.activeRooms.get(roomCode);
     if (!room) {
-      // Optional: hydrate from Redis
-      room = new Room(roomCode);
-      this.activeRooms.set(roomCode, room);
-      this.logger.info(`Recreated in-memory room during reconnect [roomCode=${roomCode}]`);
+      // Check if room exists in Redis and if it's in a valid state for reconnection
+      try {
+        const roomState = await gameRoomService.getRoomState(roomCode);
+        const players = await gameRoomService.getGameRoomPlayers(roomCode);
+        
+        // Only allow reconnection if room is in lobby state or if there are still active players
+        if (roomState === 'lobby' || players.length > 0) {
+          room = new Room(roomCode);
+          this.activeRooms.set(roomCode, room);
+          this.logger.info(`Recreated in-memory room during reconnect [roomCode=${roomCode}, state=${roomState}, players=${players.length}]`);
+        } else {
+          this.logger.warn(`Reconnect failed - room not in valid state for reconnection [roomCode=${roomCode}, state=${roomState}]`);
+          socket.emit(WSEvents.ERROR, { message: 'Room is no longer available for reconnection' });
+          return;
+        }
+      } catch (error) {
+        this.logger.warn(`Reconnect failed - room not found in Redis [roomCode=${roomCode}]`);
+        socket.emit(WSEvents.ERROR, { message: 'Room no longer exists' });
+        return;
+      }
     }
 
     // Add player socket to room and in redis
@@ -201,13 +228,7 @@ export class WebSocketHandler {
 
     // Small pause before discussion
     setTimeout(() => {
-      gameRoomService.setRoomPhase(room.code, GamePhase.DiscussionTime);
-      room.broadcast(WSEvents.DISCUSSION_TIME, {timeLeft: 30});
-
-      setTimeout(async () => {
-        // Waits 30 seconds then starts voting phase
-        await room.startVotingPhase();
-      }, 30000);
+      room.startDiscussionPhase();
     }, 2000);
   }
 
@@ -228,15 +249,188 @@ export class WebSocketHandler {
       return;
     }
 
+    console.log(`🗳️ Vote received: ${nickname} ${selected ? 'voted for' : 'unvoted'} card ${cardId}`);
+
     // save vote to redis and memory
     await gameRoomService.voteCard(room.code, nickname, cardId, selected);
+
+    // Get updated votes and send updated game state
+    const allVotes = await gameRoomService.getAllVotes(room.code);
+    const deckId = await gameRoomService.getDeckId(room.code);
+    if (deckId) {
+      const deck = await DeckService.getDeck(deckId);
+      if (deck) {
+        const discardedCards = await gameRoomService.getDiscardedCards(room.code);
+        
+        // Transform cards with updated vote counts
+        const transformedCards = deck.cards.map((cardText: string, index: number) => {
+          const cardId = `card-${index}`;
+          const voteCount = Object.values(allVotes).reduce((count, playerVotes) => {
+            return count + (playerVotes.includes(cardId) ? 1 : 0);
+          }, 0);
+          
+          const voters = Object.entries(allVotes)
+            .filter(([_, playerVotes]) => playerVotes.includes(cardId))
+            .map(([nickname]) => nickname);
+          
+          return {
+            id: cardId,
+            text: cardText,
+            voteCount,
+            voters,
+            isDiscarded: discardedCards.includes(cardId),
+          };
+        });
+
+        // Get the current hint (last selected hint)
+        const selectedHints = await gameRoomService.getHints(room.code);
+        const selectedHint = selectedHints.length > 0 ? selectedHints[selectedHints.length - 1] : null;
+
+        // Send updated game state to all players
+        for (const [socketId, socket] of room.sockets) {
+          const sessionId = socket.data.sessionId;
+          if (!sessionId) continue;
+          
+          const session = await gameRoomService.getSession(sessionId);
+          const playerNickname = session?.nickname;
+          if (!playerNickname) continue;
+          
+          const yourVotes = allVotes[playerNickname] || null;
+          
+          socket.emit(WSEvents.GAME_STATE, {
+            phase: GamePhase.VotingTime,
+            deck: {
+              ...deck,
+              cards: transformedCards,
+            },
+            discardedCards,
+            selectedHints,
+            selectedHint,
+            votes: allVotes,
+            yourVotes,
+          });
+        }
+      }
+    }
 
     // broadcast to the rest the voted card
     room.broadcast(WSEvents.CARD_VOTED, {
       nickname: nickname,
       cardId: cardId,
       selected: selected
-    })
+    });
+    
+    console.log(`🗳️ Broadcasted CARD_VOTED event: ${nickname} ${selected ? 'voted for' : 'unvoted'} card ${cardId}`);
+  }
+
+  private async handleGetPlayers(socket: Socket) {
+    console.log('🔍 GET_PLAYERS request received from socket:', socket.id);
+    const room = this.socketToRoom.get(socket.id);
+    if (!room) {
+      console.log('❌ No room found for socket:', socket.id);
+      socket.emit(WSEvents.ERROR, { message: "No estás en una sala." });
+      return;
+    }
+
+    console.log('🔍 Getting players for room:', room.code);
+    try {
+      const players = await gameRoomService.getGameRoomPlayers(room.code);
+      console.log('🔍 Players retrieved:', players);
+      socket.emit(WSEvents.PLAYERS_LIST, { players });
+      console.log('🔍 PLAYERS_LIST event sent to socket:', socket.id);
+    } catch (error) {
+      console.log('❌ Error getting players:', error);
+      this.logger.error(`Error getting players [roomCode=${room.code}, error=${error}]`);
+      socket.emit(WSEvents.ERROR, { message: "Error al obtener la lista de jugadores." });
+    }
+  }
+
+  private async handleLeaveGame(socket: Socket) {
+    console.log('🚪 LEAVE_GAME request received from socket:', socket.id);
+    const room = this.socketToRoom.get(socket.id);
+    if (!room) {
+      console.log('❌ No room found for socket:', socket.id);
+      socket.emit(WSEvents.ERROR, { message: "No estás en una sala." });
+      return;
+    }
+
+    const sessionId = socket.data.sessionId;
+    if (!sessionId) {
+      console.log('❌ No session ID for socket:', socket.id);
+      socket.emit(WSEvents.ERROR, { message: "Sesión inválida." });
+      return;
+    }
+
+    try {
+      // Get player nickname before removing
+      const session = await gameRoomService.getSession(sessionId);
+      const nickname = session?.nickname || 'Unknown';
+      console.log('🚪 Player leaving game:', nickname, 'from room:', room.code);
+
+      // Notify the leaving player first (so they can handle redirection)
+      console.log('🚪 Sending PLAYER_LEFT_GAME to leaving player with isLeavingPlayer: true');
+      socket.emit(WSEvents.PLAYER_LEFT_GAME, { 
+        nickname, 
+        socketId: socket.id,
+        message: `${nickname} abandonó la partida`,
+        isLeavingPlayer: true
+      });
+
+      // Give the frontend time to process the event
+      console.log('🚪 Waiting 200ms for frontend to process...');
+      await new Promise(resolve => setTimeout(resolve, 200));
+
+      // Remove from room
+      console.log('🚪 Removing player from room');
+      room.removePlayer(socket);
+      this.socketToRoom.delete(socket.id);
+
+      // Notify other players
+      console.log('🚪 Notifying other players');
+      room.broadcast(WSEvents.PLAYER_LEFT_GAME, { 
+        nickname, 
+        socketId: socket.id,
+        message: `${nickname} abandonó la partida`,
+        isLeavingPlayer: false
+      });
+
+      // Clean up Redis
+      console.log('🚪 Cleaning up Redis');
+      await gameRoomService.clearSocketBinding(sessionId);
+      await gameRoomService.removePlayerFromRoom(room.code, sessionId);
+
+      // Disconnect the socket after ensuring the event was sent
+      console.log('🚪 Disconnecting socket in 300ms');
+      setTimeout(() => {
+        socket.disconnect(true);
+      }, 300);
+
+      this.logger.info(`Player left game [roomCode=${room.code}, nickname=${nickname}, socketId=${socket.id}]`);
+
+      // If room is empty, clean it up
+      if (room.isEmpty()) {
+        this.logger.info(`Room is empty after player left, deleting [roomCode=${room.code}]`);
+        this.activeRooms.delete(room.code);
+        
+        // Check if we should also clean up Redis
+        try {
+          const roomState = await gameRoomService.getRoomState(room.code);
+          const players = await gameRoomService.getGameRoomPlayers(room.code);
+          
+          // If room is in lobby state and empty, clean up Redis completely
+          if (roomState === 'lobby' && players.length === 0) {
+            this.logger.info(`Room is empty and in lobby state, cleaning up Redis [roomCode=${room.code}]`);
+            await gameRoomService.deleteRoom(room.code);
+          }
+        } catch (error) {
+          this.logger.warn(`Error checking room state for cleanup [roomCode=${room.code}, error=${error}]`);
+        }
+      }
+    } catch (error) {
+      console.log('❌ Error leaving game:', error);
+      this.logger.error(`Error leaving game [roomCode=${room.code}, error=${error}]`);
+      socket.emit(WSEvents.ERROR, { message: "Error al abandonar la partida." });
+    }
   }
 
   private async handleDisconnect(socket: Socket) {
@@ -253,6 +447,20 @@ export class WebSocketHandler {
     if (room.isEmpty()) { // Sin sockets en room
       this.logger.info(`Room is empty after disconnect, deleting [roomCode=${room.code}]`);
       this.activeRooms.delete(room.code)
+      
+      // Check if we should also clean up Redis
+      try {
+        const roomState = await gameRoomService.getRoomState(room.code);
+        const players = await gameRoomService.getGameRoomPlayers(room.code);
+        
+        // If room is in lobby state and empty, clean up Redis completely
+        if (roomState === 'lobby' && players.length === 0) {
+          this.logger.info(`Room is empty and in lobby state after disconnect, cleaning up Redis [roomCode=${room.code}]`);
+          await gameRoomService.deleteRoom(room.code);
+        }
+      } catch (error) {
+        this.logger.warn(`Error checking room state for cleanup after disconnect [roomCode=${room.code}, error=${error}]`);
+      }
     } else {
       this.logger.info(`Player left room [roomCode=${room.code}, socketId=${socket.id}]`);
       room.broadcast(WSEvents.USER_LEFT, { socketId: socket.id })

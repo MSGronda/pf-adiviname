@@ -1,5 +1,6 @@
 import { SimpleGrid } from "@mantine/core";
-import GameCard, { type CardData } from "../game_card/game_card";
+import GameCard from "../game_card/game_card";
+import type { CardData } from "../game_card/game_card";
 
 
 interface CardGridProps {
@@ -16,6 +17,7 @@ const CardGrid: React.FC<CardGridProps> = ({ cards, selectedCardIds, onCardClick
         >
             {cards.map((card) => (
                 <GameCard
+                    key={card.id}
                     id={card.id}
                     text={card.text}
                     voteCount={card.voteCount}

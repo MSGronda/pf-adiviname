@@ -4,15 +4,12 @@ import LobbyScreen from "../../components/game_room/lobby_screen/lobby_screen";
 import type { LobbyUser } from "../../components/user_lobby_item/user_lobby_item";
 import { joinRoom } from "../../web_sockets/joinRoom";
 import { useSocket } from "../../web_sockets/socketProvider";
+import { useGameState } from "../../hooks/useGameState";
 import { WSEvents } from "../../web_sockets/WSEvents";
 import styles from "./game_room.module.css";
 import { startGame } from "../../web_sockets/startGame";
 import GameplayScreen from "../../components/game_room/gameplay_screen/gameplay_screen";
 import { reconnectRoom } from "../../web_sockets/reconnectRoom";
-
-// TODO: cambiar esto a que lo reciba del ws
-type GameState = "lobby" | "playing" | "results";
-
 
 const GameRoom: React.FC = () => {
     const socket = useSocket();
@@ -20,9 +17,20 @@ const GameRoom: React.FC = () => {
     const navigate = useNavigate();
     const hasJoined = useRef(false);
 
-    const [gameState, setGameState] = useState<GameState>("lobby");
+    // No necesitamos estado local para gameState - usamos el del backend
+    // const [gameState, setGameState] = useState<GameState>("lobby");
 
     const [users, setUsers] = useState<LobbyUser[]>([]);
+    const [nickname, setNickname] = useState<string>("");
+    
+    // Hook para obtener el estado del juego desde el backend (SOLO AQUÍ)
+    const { gameState: gameHookState, isConnected, selectHint, voteCard } = useGameState(nickname);
+    
+    // Usar roomState del backend en lugar de estado local
+    const currentScreen = gameHookState.roomState === 'in_game' ? 'playing' : 'lobby';
+
+    console.log('GameRoom: Current screen based on roomState:', currentScreen, 'roomState:', gameHookState.roomState);
+    console.log('GameRoom: Full gameState:', gameHookState);
 
     useEffect(() => {
         // Set page title
@@ -92,6 +100,12 @@ const GameRoom: React.FC = () => {
             }));
 
             setUsers(processed);
+            
+            // Set current user's nickname
+            const currentUser = processed.find((p: { nickname: string; isAdmin: boolean; isPlayer: boolean; socketId: string }) => p.isPlayer);
+            if (currentUser) {
+                setNickname(currentUser.nickname);
+            }
         });
 
         socket.on(WSEvents.USER_JOINED, (data) => {
@@ -109,10 +123,11 @@ const GameRoom: React.FC = () => {
             setUsers(prev => [...prev, newUser]);
         });
 
-        socket.on(WSEvents.GAME_STARTED, () => {
-            console.log("Game started signal received from server");
-            setGameState("playing"); // or "playing" depending on your game flow
-        });
+        // Eliminamos el listener de GAME_STARTED de aquí - será manejado por useGameState
+        // socket.on(WSEvents.GAME_STARTED, (data) => {
+        //     console.log("GameRoom: GAME_STARTED received:", data);
+        //     setGameState("playing");
+        // });
 
         socket.on(WSEvents.USER_LEFT, ({ socketId }) => {
             console.log("Player left, socketId: ", socketId)
@@ -123,6 +138,7 @@ const GameRoom: React.FC = () => {
             socket.off(WSEvents.LOBBY_STATE);
             socket.off(WSEvents.USER_JOINED);
             socket.off(WSEvents.USER_LEFT);
+            // socket.off(WSEvents.GAME_STARTED); // Ya no lo escuchamos aquí
             socket.off(WSEvents.RECONNECTED);
             socket.off(WSEvents.ERROR);
         };
@@ -140,12 +156,30 @@ const GameRoom: React.FC = () => {
         );
     }
 
+    const handleBackToLobby = () => {
+        // TODO: Enviar evento al backend para cambiar roomState a 'lobby'
+        console.log("Back to lobby requested - should send event to backend");
+    }
+
+    const handlePlayAgain = () => {
+        // TODO: Implement play again functionality
+        console.log("Play again requested");
+    }
+
     const renderScreen = () => {
-        switch (gameState) {
+        switch (currentScreen) {
             case "lobby":
                 return <LobbyScreen code={code!} users={users} onStartGame={handleStartGame} />
             case "playing":
-                return <GameplayScreen users={users} />
+                return <GameplayScreen 
+                    nickname={nickname}
+                    onBackToLobby={handleBackToLobby}
+                    onPlayAgain={handlePlayAgain}
+                    gameState={gameHookState}
+                    isConnected={isConnected}
+                    selectHint={selectHint}
+                    voteCard={voteCard}
+                />
             default:
                 return null;
 

@@ -1,13 +1,397 @@
-import type { LobbyUser } from "../../user_lobby_item/user_lobby_item"
+import React, { useState } from "react"
+import { Stack, Text, Paper, Box, Flex, Button, Progress, Group, Modal, Alert } from "@mantine/core"
+import { IconUsers, IconX } from '@tabler/icons-react';
+import { GamePhases } from "../../../types"
+import type { GameState } from "../../../hooks/useGameState"
+import HintSelectionPhase from "./phases/hint_selection_phase"
+import DiscussionPhase from "./phases/discussion_phase"
+import VotingPhase from "./phases/voting_phase"
+import RoundResultsPhase from "./phases/round_results_phase"
+import GameEndPhase from "./phases/game_end_phase"
+import WaitingForHintPhase from "./phases/waiting_for_hint_phase"
+import TransitionPhase from "./phases/transition_phase"
+import Timer from "./timer/timer";
+import { useSocket } from "../../../web_sockets/socketProvider";
+import { WSEvents } from "../../../web_sockets/WSEvents";
 
 interface gameplayProps {
-    users: LobbyUser[]
+    nickname: string
+    onBackToLobby: () => void
+    onPlayAgain: () => void
+    gameState: GameState
+    isConnected: boolean
+    selectHint: (hint: string) => void
+    voteCard: (cardId: string, selected: boolean) => void
 }
 
-const GameplayScreen: React.FC<gameplayProps> = ({users}) => {
-    return (
-        <h1>Gameplay room</h1>
-    )
+interface Player {
+    nickname: string;
+    isAdmin: boolean;
+    socketId: string;
 }
+
+const GameplayScreen: React.FC<gameplayProps> = ({ 
+    nickname,
+    onBackToLobby, 
+    onPlayAgain, 
+    gameState, 
+    selectHint, 
+    voteCard 
+}) => {
+    console.log('GameplayScreen: Rendering - phase:', gameState.phase, 'timeLeft:', gameState.timeLeft);
+    
+    const socket = useSocket();
+    const [showPlayersModal, setShowPlayersModal] = useState(false);
+    const [players, setPlayers] = useState<Player[]>([]);
+    const [isLoadingPlayers, setIsLoadingPlayers] = useState(false);
+    const [isLeavingGame, setIsLeavingGame] = useState(false);
+    
+    console.log('GameplayScreen: Modal state - showPlayersModal:', showPlayersModal, 'players:', players.length);
+
+    const handleViewPlayers = () => {
+        console.log('GameplayScreen: Requesting players list...');
+        console.log('GameplayScreen: Socket connected:', socket?.connected);
+        console.log('GameplayScreen: Socket ID:', socket?.id);
+        setIsLoadingPlayers(true);
+        socket?.emit(WSEvents.GET_PLAYERS);
+        
+        // Add timeout to prevent infinite loading
+        setTimeout(() => {
+            if (isLoadingPlayers) {
+                console.log('GameplayScreen: Players request timeout, stopping loading');
+                setIsLoadingPlayers(false);
+            }
+        }, 5000);
+    };
+
+    const handleLeaveGame = () => {
+        console.log('GameplayScreen: Attempting to leave game...');
+        console.log('GameplayScreen: Socket connected:', socket?.connected);
+        console.log('GameplayScreen: Socket ID:', socket?.id);
+        
+        if (confirm('¿Estás seguro de que quieres abandonar la partida?')) {
+            console.log('GameplayScreen: User confirmed leaving game');
+            setIsLeavingGame(true);
+            socket?.emit(WSEvents.LEAVE_GAME);
+            
+            // Fallback: if no response in 3 seconds, redirect anyway
+            setTimeout(() => {
+                if (isLeavingGame) {
+                    console.log('GameplayScreen: Fallback redirect after 3 seconds');
+                    setIsLeavingGame(false);
+                    onBackToLobby();
+                }
+            }, 3000);
+        }
+    };
+
+    // Listen for players list response
+    React.useEffect(() => {
+        if (!socket) return;
+
+        const handlePlayersList = (data: { players: Player[] }) => {
+            console.log('GameplayScreen: Received players list:', data);
+            console.log('GameplayScreen: Players count:', data.players?.length);
+            console.log('GameplayScreen: Setting showPlayersModal to true');
+            setPlayers(data.players);
+            setShowPlayersModal(true);
+            setIsLoadingPlayers(false);
+        };
+
+        const handlePlayerLeftGame = (data: { nickname: string, message: string, socketId: string, isLeavingPlayer?: boolean }) => {
+            console.log('GameplayScreen: Player left game:', data);
+            console.log('GameplayScreen: Current socket ID:', socket?.id);
+            console.log('GameplayScreen: isLeavingPlayer flag:', data.isLeavingPlayer);
+            console.log('GameplayScreen: Socket ID match:', data.socketId === socket?.id);
+            
+            // Check if the current player left the game
+            if (data.isLeavingPlayer || data.socketId === socket?.id) {
+                console.log('GameplayScreen: Current player left the game, redirecting to lobby');
+                setIsLeavingGame(false); // Reset the state
+                onBackToLobby();
+                return;
+            }
+            
+            // Show notification that another player left
+            console.log('GameplayScreen: Another player left the game:', data.nickname);
+            // You could add a toast notification here
+        };
+
+        const handleError = (data: { message: string }) => {
+            console.log('GameplayScreen: WebSocket error:', data);
+            setIsLoadingPlayers(false);
+        };
+
+        const handleDisconnect = () => {
+            console.log('GameplayScreen: Socket disconnected');
+            console.log('GameplayScreen: isLeavingGame state:', isLeavingGame);
+            
+            // If the user was trying to leave the game, redirect to lobby
+            // This is a fallback in case the PLAYER_LEFT_GAME event doesn't arrive
+            if (isLeavingGame) {
+                console.log('GameplayScreen: User was leaving game, redirecting to lobby after disconnect');
+                setTimeout(() => {
+                    console.log('GameplayScreen: Executing fallback redirect');
+                    setIsLeavingGame(false);
+                    onBackToLobby();
+                }, 500);
+            } else {
+                console.log('GameplayScreen: Unexpected disconnect, not redirecting');
+            }
+        };
+
+        socket.on(WSEvents.PLAYERS_LIST, handlePlayersList);
+        socket.on(WSEvents.PLAYER_LEFT_GAME, handlePlayerLeftGame);
+        socket.on(WSEvents.ERROR, handleError);
+        socket.on('disconnect', handleDisconnect);
+
+        return () => {
+            socket.off(WSEvents.PLAYERS_LIST, handlePlayersList);
+            socket.off(WSEvents.PLAYER_LEFT_GAME, handlePlayerLeftGame);
+            socket.off(WSEvents.ERROR, handleError);
+            socket.off('disconnect', handleDisconnect);
+        };
+    }, [socket, onBackToLobby, isLeavingGame]);
+
+    const renderPhaseContent = () => {
+        switch (gameState.phase) {
+            case GamePhases.WaitingForHint:
+                if (gameState.isGameMaster) {
+                    return (
+                        <HintSelectionPhase
+                            hints={gameState.deck?.hints || []}
+                            onSelectHint={selectHint}
+                            secretCardName={gameState.secretCardName}
+                            deck={gameState.deck}
+                            round={gameState.round}
+                        />
+                    );
+                } else {
+                    return (
+                        <WaitingForHintPhase
+                            gameMasterNickname={gameState.gameMaster?.nickname || ""}
+                            round={gameState.round}
+                            selectedHints={gameState.selectedHints}
+                        />
+                    );
+                }
+
+            case GamePhases.HintSelected:
+                return (
+                    <TransitionPhase
+                        message="¡Pista seleccionada!"
+                        subMessage="Preparando fase de discusión..."
+                    />
+                );
+
+            case GamePhases.DiscussionTime:
+                return (
+                    <DiscussionPhase
+                        currentHint={gameState.currentHint || ""}
+                        cards={gameState.deck?.cards || []}
+                    />
+                );
+
+            case GamePhases.VotingTime:
+                return (
+                    <VotingPhase
+                        cards={gameState.deck?.cards || []}
+                        currentHint={gameState.currentHint || ""}
+                        onVoteCard={voteCard}
+                        yourVotes={gameState.yourVotes}
+                        votes={gameState.votes}
+                    />
+                );
+
+            case GamePhases.RoundResults:
+                return (
+                    <RoundResultsPhase
+                        discardedCards={gameState.discardedCards}
+                        totalVotes={gameState.totalVotes}
+                        quorum={gameState.quorum}
+                        deck={gameState.deck}
+                        round={gameState.round}
+                        onNextRound={() => {}}
+                    />
+                );
+
+            case GamePhases.GameEnded:
+                return (
+                    <GameEndPhase
+                        result={gameState.gameResult || 'loss'}
+                        secretCardId={gameState.secretCardId || ""}
+                        deck={gameState.deck}
+                        discardedCards={gameState.discardedCards}
+                        onBackToLobby={onBackToLobby}
+                        onPlayAgain={onPlayAgain}
+                    />
+                );
+
+            default:
+                return (
+                    <Stack gap="md" align="center" justify="center" h="100%">
+                        <Text size="xl" fw={700}>Cargando juego...</Text>
+                    </Stack>
+                );
+        }
+    };
+
+    console.log('GameplayScreen: About to render modal with showPlayersModal:', showPlayersModal);
+    return (
+        <Box p="md" h="100vh">
+            <Flex gap="md" h="100vh">
+                {/* LEFT COLUMN */}
+                <Flex
+                    w={300}
+                    direction="column"
+                    justify="space-between"
+                    p="md"
+                    bg="#ffece8"
+                >
+                    {/* Top section */}
+                    <Stack gap="md">
+                        {/* RONDA */}
+                        <Paper shadow="sm" p="md" radius="md" withBorder>
+                            <Stack gap={0}>
+                                <Text fw={700} size="lg">Ronda {gameState.round} de 5</Text>
+                                <Text size="sm" c="dimmed">
+                                    {5 - gameState.round} ronda{5 - gameState.round !== 1 ? 's' : ''} restante{5 - gameState.round !== 1 ? 's' : ''}
+                                </Text>
+                            </Stack>
+                        </Paper>
+
+                        {/* TIMER - Show when backend sends timer */}
+                        {gameState.timeLeft > 0 && (
+                            <Timer
+                                seconds={gameState.timeLeft}
+                                phase={gameState.phase}
+                            />
+                        )}
+                    </Stack>
+
+                    {/* Bottom section */}
+                    <Stack>
+                        <Button 
+                            variant="outline" 
+                            color="blue" 
+                            fullWidth
+                            leftSection={<IconUsers size="1rem" />}
+                            onClick={handleViewPlayers}
+                            loading={isLoadingPlayers}
+                        >
+                            Ver integrantes
+                        </Button>
+                        <Button 
+                            variant="filled" 
+                            color="red" 
+                            fullWidth 
+                            onClick={handleLeaveGame}
+                            leftSection={<IconX size="1rem" />}
+                        >
+                            Abandonar partida
+                        </Button>
+                    </Stack>
+                </Flex>
+
+                {/* RIGHT COLUMN */}
+                <Stack p="md" gap="md" style={{ flexGrow: 1 }}>
+                    {/* SELECTED HINTS - Moved from sidebar to main area */}
+                    {gameState.selectedHints.length > 0 && (
+                        <Paper shadow="sm" p="md" radius="md" withBorder>
+                            <Text fw={700} size="md" mb="xs">Pistas dadas</Text>
+                            <Group gap="xs">
+                                {gameState.selectedHints.map((hint: string, index: number) => (
+                                    <Text key={index} size="sm" c="dimmed">
+                                        {index + 1}. {hint}
+                                    </Text>
+                                ))}
+                            </Group>
+                        </Paper>
+                    )}
+                    
+                    {renderPhaseContent()}
+                </Stack>
+            </Flex>
+
+            {/* Players Modal */}
+            {showPlayersModal && (
+                <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                    zIndex: 9999,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                }}>
+                    <Paper 
+                        p="md" 
+                        radius="md" 
+                        withBorder
+                        style={{
+                            maxWidth: '500px',
+                            width: '90%',
+                            maxHeight: '80vh',
+                            overflow: 'auto',
+                            backgroundColor: 'white',
+                            zIndex: 10000
+                        }}
+                    >
+                        <Stack gap="md">
+                            <Group justify="space-between" align="center">
+                                <Text fw={700} size="lg">Integrantes de la partida</Text>
+                                <Button 
+                                    variant="subtle" 
+                                    size="sm" 
+                                    onClick={() => setShowPlayersModal(false)}
+                                >
+                                    <IconX size="1rem" />
+                                </Button>
+                            </Group>
+                            
+                            <Alert color="blue" icon={<IconUsers size="1rem" />}>
+                                <Text size="sm">
+                                    {players.length} jugador{players.length !== 1 ? 'es' : ''} en la partida
+                                </Text>
+                            </Alert>
+                            
+                            <Stack gap="xs">
+                                {players.map((player) => (
+                                    <Paper key={`${player.socketId}-${player.nickname}`} p="sm" withBorder>
+                                        <Group justify="space-between">
+                                            <Text size="sm" fw={500}>
+                                                {player.nickname}
+                                                {player.nickname === nickname && (
+                                                    <Text component="span" size="sm" c="blue" fw={500} ml="xs">
+                                                        (TÚ)
+                                                    </Text>
+                                                )}
+                                            </Text>
+                                            <Group gap="xs">
+                                                {player.isAdmin && (
+                                                    <Text size="xs" c="blue" fw={500}>
+                                                        Admin
+                                                    </Text>
+                                                )}
+                                                {gameState.gameMaster?.nickname === player.nickname && (
+                                                    <Text size="xs" c="green" fw={500}>
+                                                        Game Master
+                                                    </Text>
+                                                )}
+                                            </Group>
+                                        </Group>
+                                    </Paper>
+                                ))}
+                            </Stack>
+                        </Stack>
+                    </Paper>
+                </div>
+            )}
+        </Box>
+    );
+};
 
 export default GameplayScreen;

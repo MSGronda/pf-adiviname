@@ -6,6 +6,8 @@ export const WSEvents = {
     SELECT_HINT: 'select_hint',     // Game master selects hint
     VOTE_CARD: 'vote_card',
     SUBMIT_CLUE: 'submit_clue',
+    GET_PLAYERS: 'get_players',     // Get current players in game
+    LEAVE_GAME: 'leave_game',       // Player wants to leave the game
 
     // Server => Client
     JOINED: 'joined',
@@ -24,5 +26,7 @@ export const WSEvents = {
     DISCARDED_CARDS: 'discarded_cards',
     NEXT_ROUND_STARTED: 'next_round_started',
     GAME_ENDED: 'game_ended',
+    PLAYERS_LIST: 'players_list',    // Send current players list
+    PLAYER_LEFT_GAME: 'player_left_game', // Player left the game
     ERROR: 'error',
 }

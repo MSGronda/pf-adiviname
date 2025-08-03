@@ -170,6 +170,10 @@ export class GameRoomService {
         return gameRoomPersistence.getDiscardedCards(roomCode);
     }
 
+    public async deleteRoom(roomCode: string): Promise<void> {
+        await gameRoomPersistence.deleteRoom(roomCode);
+    }
+
 }
 
 export const gameRoomService = new GameRoomService();

@@ -200,8 +200,13 @@ export class GameRoomPersistence {
 
         const existingType = await redis.hget(playersKey, nickname);
         if (existingType !== null) {
-            // TODO: cambiar a algo apropiado, nunca deberia pasar tho
-            throw new Error(`Player with nickname already exists in Redis [roomCode=${roomCode}, nickname=${nickname}]`);
+            // Player already exists, this can happen during reconnection
+            // Just update the user type if it's different
+            const userType = isAdmin ? GameRoomUserType.ADMIN : GameRoomUserType.PLAYER;
+            if (existingType !== userType.toString()) {
+                await redis.hset(playersKey, nickname, userType);
+            }
+            return; // Don't throw error, just return
         }
 
         const userType = isAdmin ? GameRoomUserType.ADMIN : GameRoomUserType.PLAYER;
@@ -423,6 +428,19 @@ export class GameRoomPersistence {
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
         const discarded = await redis.smembers(discardedKey);
         return discarded;
+    }
+
+    public async deleteRoom(roomCode: string): Promise<void> {
+        const metaKey = this.generateMetaInfoKey(roomCode);
+        const playersKey = this.generatePlayersInfoKey(roomCode);
+        const gameKey = this.generateGameInfoKey(roomCode);
+        const voteKey = this.generateVoteInfoKey(roomCode);
+        const discardedKey = this.generateDiscardedCardsKey(roomCode);
+
+        // Delete all room-related keys from Redis
+        await redis.del(metaKey, playersKey, gameKey, voteKey, discardedKey);
+        
+        this.logger.info(`Completely deleted room from Redis [roomCode=${roomCode}]`);
     }
 
 

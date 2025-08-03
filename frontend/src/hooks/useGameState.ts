@@ -1,0 +1,306 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSocket } from '../web_sockets/socketProvider';
+import { WSEvents } from '../web_sockets/WSEvents';
+import type { GamePhase, GameCard } from '../types/game';
+import { GamePhases } from '../types/game';
+
+export interface GameState {
+  phase: GamePhase;
+  round: number;
+  roomState?: 'lobby' | 'in_game'; // Añadir roomState del backend
+  deck: {
+    id: string;
+    title: string;
+    theme: string;
+    cards: GameCard[];
+    hints: Array<{hint1: string, hint2: string}>;
+  } | null;
+  selectedHints: string[]; // Changed from Array<{hint1: string, hint2: string}> to string[]
+  discardedCards: string[];
+  gameMaster: {
+    nickname: string;
+    socketId: string;
+    isAdmin: boolean;
+  } | null;
+  isGameMaster: boolean;
+  secretCardId: string | null;
+  secretCardName: string | null;
+  votes: Record<string, string[]>;
+  yourVotes: string[] | null;
+  timeLeft: number;
+  currentHint: string | null; // Changed from {hint1: string, hint2: string} to string
+  totalVotes: Record<string, number>;
+  quorum: number;
+  gameResult: 'win' | 'loss' | null;
+}
+
+export const useGameState = (nickname: string) => {
+  const socket = useSocket();
+  
+  // Reduce console logs to avoid spam
+  const logOnce = useRef(false);
+  if (!logOnce.current) {
+    console.log('useGameState: Hook initialized with nickname:', nickname);
+    console.log('useGameState: Socket available:', !!socket);
+    console.log('useGameState: Socket connected:', socket?.connected);
+    logOnce.current = true;
+  }
+  
+  const [gameState, setGameState] = useState<GameState>({
+    phase: GamePhases.WaitingForHint,
+    round: 1,
+    roomState: 'lobby', // Inicializar en lobby
+    deck: null,
+    selectedHints: [],
+    discardedCards: [],
+    gameMaster: null,
+    isGameMaster: false,
+    secretCardId: null,
+    secretCardName: null,
+    votes: {},
+    yourVotes: null,
+    timeLeft: 0,
+    currentHint: null,
+    totalVotes: {},
+    quorum: 0,
+    gameResult: null,
+  });
+
+  const [isConnected, setIsConnected] = useState(false);
+
+  // Socket event handlers
+  const handleGameStarted = useCallback((data: any) => {
+    console.log('useGameState: GAME_STARTED received:', data);
+    console.log('useGameState: Current nickname:', nickname);
+    console.log('useGameState: Data gameMaster:', data.gameMaster);
+    console.log('useGameState: Data deck:', data.deck);
+    console.log('useGameState: Is game master?', data.gameMaster?.nickname === nickname);
+    
+    setGameState(prev => {
+      const newState = {
+        ...prev,
+        roomState: data.roomState || 'in_game', // Use roomState from backend
+        gameMaster: data.gameMaster,
+        deck: data.deck,
+        isGameMaster: data.gameMaster?.nickname === nickname,
+        phase: GamePhases.WaitingForHint,
+        round: 1,
+      };
+      console.log('useGameState: Setting new state after GAME_STARTED:', newState);
+      return newState;
+    });
+  }, [nickname]);
+
+  const handleSecretCard = useCallback((data: any) => {
+    console.log('useGameState: SECRET_CARD event received with data:', data);
+    setGameState(prev => {
+      console.log('useGameState: Current state before SECRET_CARD:', JSON.stringify(prev, null, 2));
+      const newState = {
+        ...prev,
+        secretCardId: data.secretCardId,
+        secretCardName: data.secretCardName,
+      };
+      console.log('useGameState: Setting new state after SECRET_CARD:', newState);
+      console.log('useGameState: SECRET_CARD - data.secretCardId value:', data.secretCardId);
+      return newState;
+    });
+  }, []);
+
+  const handleHintSelected = useCallback((data: any) => {
+    setGameState(prev => ({
+      ...prev,
+      phase: GamePhases.HintSelected,
+      currentHint: data.hint,
+      selectedHints: [...prev.selectedHints, data.hint],
+    }));
+  }, []);
+
+  const handleDiscussionTime = useCallback((data: any) => {
+    console.log('useGameState: DISCUSSION_TIME received:', data);
+    setGameState(prev => ({
+      ...prev,
+      phase: GamePhases.DiscussionTime,
+      timeLeft: data.timeLeft,
+      // Don't reset currentHint here, keep existing data
+    }));
+  }, []);
+
+  const handleVotingTime = useCallback((data: any) => {
+    console.log('useGameState: VOTING_TIME received:', data);
+    console.log('useGameState: VOTING_TIME - current state before update:', {
+      phase: 'VotingTime',
+      timeLeft: data.timeLeft,
+      currentHint: 'preserved from previous state'
+    });
+    setGameState(prev => ({
+      ...prev,
+      phase: GamePhases.VotingTime,
+      timeLeft: data.timeLeft,
+      // Don't reset votes, yourVotes, or currentHint here, keep existing data
+    }));
+  }, []);
+
+  const handleCardVoted = useCallback((data: any) => {
+    console.log('useGameState: CARD_VOTED received:', data);
+    setGameState(prev => {
+      const newVotes = { ...prev.votes };
+      if (!newVotes[data.nickname]) {
+        newVotes[data.nickname] = [];
+      }
+      
+      if (data.selected) {
+        if (!newVotes[data.nickname].includes(data.cardId)) {
+          newVotes[data.nickname] = [...newVotes[data.nickname], data.cardId];
+        }
+      } else {
+        newVotes[data.nickname] = newVotes[data.nickname].filter(id => id !== data.cardId);
+      }
+
+      // Update yourVotes if it's the current user
+      let newYourVotes = prev.yourVotes;
+      if (data.nickname === nickname) {
+        if (data.selected) {
+          newYourVotes = [...(prev.yourVotes || []), data.cardId];
+        } else {
+          newYourVotes = (prev.yourVotes || []).filter(id => id !== data.cardId);
+        }
+      }
+
+      console.log('useGameState: Updated yourVotes:', newYourVotes);
+      console.log('useGameState: Updated votes:', newVotes);
+
+      return {
+        ...prev,
+        votes: newVotes,
+        yourVotes: newYourVotes,
+      };
+    });
+  }, [nickname]);
+
+  const handleVotingEnded = useCallback(() => {
+    setGameState(prev => ({
+      ...prev,
+      phase: GamePhases.RoundResults,
+    }));
+  }, []);
+
+  const handleDiscardedCards = useCallback((data: any) => {
+    setGameState(prev => ({
+      ...prev,
+      discardedCards: [...prev.discardedCards, ...data.discarded],
+      totalVotes: data.totalVotes || {},
+      quorum: data.quorum || 0,
+    }));
+  }, []);
+
+  const handleNextRoundStarted = useCallback((data: any) => {
+    setGameState(prev => ({
+      ...prev,
+      phase: GamePhases.WaitingForHint,
+      round: data.round,
+      votes: {},
+      yourVotes: null,
+      currentHint: null,
+    }));
+  }, []);
+
+  const handleGameEnded = useCallback((data: any) => {
+    setGameState(prev => ({
+      ...prev,
+      phase: GamePhases.GameEnded,
+      secretCardId: data.result.secretCardId,
+      gameResult: data.result.result,
+    }));
+  }, []);
+
+  const handleGameState = useCallback((data: any) => {
+    console.log('useGameState: GAME_STATE received:', data);
+    console.log('useGameState: GAME_STATE - phase:', data.phase);
+    console.log('useGameState: GAME_STATE - yourVotes:', data.yourVotes);
+    console.log('useGameState: GAME_STATE - votes:', data.votes);
+    console.log('useGameState: GAME_STATE - round:', data.round);
+    console.log('useGameState: GAME_STATE - selectedHint:', data.selectedHint);
+    console.log('useGameState: GAME_STATE - selectedHints:', data.selectedHints);
+    setGameState(prev => ({
+      ...prev,
+      roomState: data.roomState || 'in_game', // Use roomState from backend
+      round: data.round || 1, // Use round from backend
+      phase: data.phase,
+      deck: data.deck,
+      selectedHints: data.selectedHints || [],
+      discardedCards: data.discardedCards || [],
+      votes: data.votes || {},
+      yourVotes: data.yourVotes || null,
+      currentHint: data.selectedHint || null,
+    }));
+  }, []);
+
+  // Game actions
+  const selectHint = useCallback((hint: string) => {
+    socket.emit(WSEvents.SELECT_HINT, { hint });
+  }, [socket]);
+
+  const voteCard = useCallback((cardId: string, selected: boolean) => {
+    socket.emit(WSEvents.VOTE_CARD, { nickname, cardId, selected });
+  }, [socket, nickname]);
+
+  // Socket connection management
+  useEffect(() => {
+    if (!socket) {
+      console.log('useGameState: No socket available');
+      return;
+    }
+
+    console.log('useGameState: Setting up socket listeners, current connection state:', socket.connected);
+    
+    // Set initial connection state
+    setIsConnected(socket.connected);
+    
+    const handleConnect = () => {
+      console.log('useGameState: Socket connected');
+      setIsConnected(true);
+    };
+    
+    const handleDisconnect = () => {
+      console.log('useGameState: Socket disconnected');
+      setIsConnected(false);
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on(WSEvents.GAME_STARTED, handleGameStarted);
+    socket.on(WSEvents.SECRET_CARD, handleSecretCard);
+    socket.on(WSEvents.HINT_SELECTED, handleHintSelected);
+    socket.on(WSEvents.DISCUSSION_TIME, handleDiscussionTime);
+    socket.on(WSEvents.VOTING_TIME, handleVotingTime);
+    socket.on(WSEvents.CARD_VOTED, handleCardVoted);
+    socket.on(WSEvents.VOTING_ENDED, handleVotingEnded);
+    socket.on(WSEvents.DISCARDED_CARDS, handleDiscardedCards);
+    socket.on(WSEvents.NEXT_ROUND_STARTED, handleNextRoundStarted);
+    socket.on(WSEvents.GAME_ENDED, handleGameEnded);
+    socket.on(WSEvents.GAME_STATE, handleGameState);
+
+    return () => {
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off(WSEvents.GAME_STARTED, handleGameStarted);
+      socket.off(WSEvents.SECRET_CARD, handleSecretCard);
+      socket.off(WSEvents.HINT_SELECTED, handleHintSelected);
+      socket.off(WSEvents.DISCUSSION_TIME, handleDiscussionTime);
+      socket.off(WSEvents.VOTING_TIME, handleVotingTime);
+      socket.off(WSEvents.CARD_VOTED, handleCardVoted);
+      socket.off(WSEvents.VOTING_ENDED, handleVotingEnded);
+      socket.off(WSEvents.DISCARDED_CARDS, handleDiscardedCards);
+      socket.off(WSEvents.NEXT_ROUND_STARTED, handleNextRoundStarted);
+      socket.off(WSEvents.GAME_ENDED, handleGameEnded);
+      socket.off(WSEvents.GAME_STATE, handleGameState);
+    };
+  }, [socket, handleGameStarted, handleSecretCard, handleHintSelected, handleDiscussionTime, handleVotingTime, handleCardVoted, handleVotingEnded, handleDiscardedCards, handleNextRoundStarted, handleGameEnded, handleGameState]);
+
+  return {
+    gameState,
+    isConnected,
+    selectHint,
+    voteCard,
+  };
+}; 

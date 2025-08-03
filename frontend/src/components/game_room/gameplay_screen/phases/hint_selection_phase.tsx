@@ -1,0 +1,100 @@
+import React, { useState } from 'react';
+import { Paper, Text, Stack, Button, Group, Alert } from '@mantine/core';
+import { IconInfoCircle } from '@tabler/icons-react';
+
+interface HintSelectionPhaseProps {
+  hints: Array<{hint1: string, hint2: string}>;
+  onSelectHint: (hint: string) => void;
+  secretCardName: string | null;
+  deck: any;
+  round: number;
+}
+
+const HintSelectionPhase: React.FC<HintSelectionPhaseProps> = ({
+  hints,
+  onSelectHint,
+  secretCardName,
+  deck,
+  round,
+}) => {
+  const [selectedHint, setSelectedHint] = useState<string | null>(null);
+
+  const handleHintSelect = (hint: string) => {
+    setSelectedHint(hint);
+  };
+
+  const handleConfirm = () => {
+    if (selectedHint) {
+      onSelectHint(selectedHint);
+    }
+  };
+
+  // Get the hint for current round (round 1 = hint 0, round 2 = hint 1, etc.)
+  const currentHintPair = hints[round - 1];
+  
+  if (!currentHintPair) {
+    return (
+      <Stack gap="md">
+        <Alert color="red">
+          No hay pistas disponibles para esta ronda.
+        </Alert>
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap="md">
+      <Alert 
+        icon={<IconInfoCircle size="1rem" />} 
+        title="¡Eres el Game Master!"
+        color="blue"
+      >
+        <Text size="sm">
+          Tu carta secreta es: <strong>{secretCardName || 'Cargando...'}</strong>
+        </Text>
+        <Text size="sm" mt="xs">
+          Elige una de las dos opciones que mejor ayude a los demás jugadores a identificar tu carta secreta.
+        </Text>
+      </Alert>
+
+      <Paper shadow="sm" p="md" radius="md" withBorder>
+        <Text fw={700} size="lg" mb="md">Ronda {round} - Elige una opción:</Text>
+        <Text size="md" mb="md" c="dimmed">
+          {currentHintPair.hint1} <strong>vs</strong> {currentHintPair.hint2}
+        </Text>
+        
+        <Group gap="md" justify="center">
+          <Button
+            variant={selectedHint === currentHintPair.hint1 ? "filled" : "outline"}
+            onClick={() => handleHintSelect(currentHintPair.hint1)}
+            size="lg"
+            style={{ flex: 1 }}
+          >
+            {currentHintPair.hint1}
+          </Button>
+          
+          <Button
+            variant={selectedHint === currentHintPair.hint2 ? "filled" : "outline"}
+            onClick={() => handleHintSelect(currentHintPair.hint2)}
+            size="lg"
+            style={{ flex: 1 }}
+          >
+            {currentHintPair.hint2}
+          </Button>
+        </Group>
+        
+        <Button
+          onClick={handleConfirm}
+          disabled={!selectedHint}
+          fullWidth
+          mt="md"
+          size="lg"
+        >
+          Confirmar selección
+        </Button>
+      </Paper>
+    </Stack>
+  );
+};
+
+export default HintSelectionPhase; 
