@@ -200,6 +200,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                         onVoteCard={voteCard}
                         yourVotes={gameState.yourVotes}
                         votes={gameState.votes}
+                        isGameMaster={gameState.isGameMaster}
                     />
                 );
 

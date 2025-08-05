@@ -9,7 +9,7 @@ interface CardProps extends CardData {
     onClick?: () => void;
 }
 
-const GameCard: React.FC<CardProps> = ({
+export const GameCard: React.FC<CardProps> = ({
     id,
     text,
     voteCount,
@@ -20,10 +20,12 @@ const GameCard: React.FC<CardProps> = ({
 }) => {
     console.log(`GameCard: ${id} (${text}) - voteCount: ${voteCount}, isDiscarded: ${isDiscarded}, isSelected: ${isSelected}`);
     
+    const isDisabled = isDiscarded || !onClick;
+    
     return (
         <Card
             onClick={!isDiscarded ? onClick : undefined}
-            className={`${styles.card} ${isDiscarded ? styles.discarded : styles.hoverable} ${isSelected ? styles.selected : ''}`}
+            className={`${styles.card} ${isDiscarded ? styles.discarded : isDisabled ? styles.disabled : styles.hoverable} ${isSelected ? styles.selected : ''}`}
             padding="lg"
             radius="lg"
             id={id}

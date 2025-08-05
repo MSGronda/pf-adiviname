@@ -10,6 +10,7 @@ interface VotingPhaseProps {
   onVoteCard: (cardId: string, selected: boolean) => void;
   yourVotes: string[] | null;
   votes: Record<string, string[]>;
+  isGameMaster?: boolean;
 }
 
 const VotingPhase: React.FC<VotingPhaseProps> = ({
@@ -18,12 +19,14 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
   onVoteCard,
   yourVotes,
   votes,
+  isGameMaster = false,
 }) => {
   console.log('VotingPhase: Received cards:', cards);
   console.log('VotingPhase: Cards length:', cards?.length);
   console.log('VotingPhase: First card:', cards?.[0]);
   console.log('VotingPhase: yourVotes:', yourVotes);
   console.log('VotingPhase: votes:', votes);
+  console.log('VotingPhase: isGameMaster:', isGameMaster);
 
   const [selectedCardIds, setSelectedCardIds] = useState<Set<string>>(
     new Set(yourVotes || [])
@@ -69,18 +72,30 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
 
   return (
     <Stack gap="md">
-      <Alert 
-        icon={<IconCheckbox size="1rem" />} 
-        title="¡Hora de votar!"
-        color="orange"
-      >
-        <Text size="sm">
-          Pista actual: <strong>"{currentHint}"</strong>
-        </Text>
-        <Text size="sm" mt="xs">
-          Selecciona las cartas que crees que NO coinciden con la pista.
-        </Text>
-      </Alert>
+      {isGameMaster ? (
+        <Alert 
+          icon={<IconCheckbox size="1rem" />} 
+          title="Eres el Game Master"
+          color="blue"
+        >
+          <Text size="sm">
+            Como Game Master, no puedes votar cartas. Observa cómo votan los demás jugadores.
+          </Text>
+        </Alert>
+      ) : (
+        <Alert 
+          icon={<IconCheckbox size="1rem" />} 
+          title="¡Hora de votar!"
+          color="orange"
+        >
+          <Text size="sm">
+            Pista actual: <strong>"{currentHint}"</strong>
+          </Text>
+          <Text size="sm" mt="xs">
+            Selecciona las cartas que crees que NO coinciden con la pista.
+          </Text>
+        </Alert>
+      )}
 
       <Paper shadow="sm" p="md" radius="md" withBorder>
         <Text fw={700} size="lg" mb="md">Cartas del mazo</Text>
@@ -88,6 +103,7 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
           cards={cardsWithVotes}
           selectedCardIds={selectedCardIds}
           onCardClick={handleCardClick}
+          disabled={isGameMaster}
         />
       </Paper>
 

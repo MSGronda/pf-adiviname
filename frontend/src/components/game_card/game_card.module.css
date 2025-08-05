@@ -38,6 +38,11 @@
   cursor: not-allowed;
 }
 
+.disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 .active {
   opacity: 1;
 }
