@@ -2,7 +2,7 @@ import React from 'react';
 import { Paper, Text, Stack, Alert, Badge, Group, Button } from '@mantine/core';
 import { IconTrophy, IconX, IconCheck, IconStar } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
-import type { GameCard } from '../../../../types/game';
+import type { GameCardProps } from '../../../../types/game';
 
 interface GameEndPhaseProps {
   result: 'win' | 'loss';

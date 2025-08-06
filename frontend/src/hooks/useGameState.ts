@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSocket } from '../web_sockets/socketProvider';
 import { WSEvents } from '../web_sockets/WSEvents';
-import type { GamePhase, GameCard } from '../types/game';
+import type { GamePhase, GameCardProps } from '../types/game';
 import { GamePhases } from '../types/game';
 
 export interface GameState {
@@ -12,7 +12,7 @@ export interface GameState {
     id: string;
     title: string;
     theme: string;
-    cards: GameCard[];
+    cards: GameCardProps[];
     hints: Array<{hint1: string, hint2: string}>;
   } | null;
   selectedHints: string[]; // Changed from Array<{hint1: string, hint2: string}> to string[]
@@ -185,12 +185,26 @@ export const useGameState = (nickname: string) => {
   }, []);
 
   const handleDiscardedCards = useCallback((data: any) => {
-    setGameState(prev => ({
-      ...prev,
-      discardedCards: [...prev.discardedCards, ...data.discarded],
-      totalVotes: data.totalVotes || {},
-      quorum: data.quorum || 0,
-    }));
+    setGameState(prev => {
+      // Update deck.cards to set isDiscarded=true for discarded cards
+      let updatedDeck = prev.deck;
+      if (prev.deck) {
+        const discardedIds = new Set(data.discarded);
+        updatedDeck = {
+          ...prev.deck,
+          cards: prev.deck.cards.map(card =>
+            discardedIds.has(card.id) ? { ...card, isDiscarded: true } : card
+          ),
+        };
+      }
+      return {
+        ...prev,
+        deck: updatedDeck,
+        discardedCards: [...prev.discardedCards, ...data.discarded],
+        totalVotes: data.totalVotes || {},
+        quorum: data.quorum || 0,
+      };
+    });
   }, []);
 
   const handleNextRoundStarted = useCallback((data: any) => {
@@ -205,6 +219,7 @@ export const useGameState = (nickname: string) => {
   }, []);
 
   const handleGameEnded = useCallback((data: any) => {
+    console.log('useGameState: GAME_ENDED received:', data);
     setGameState(prev => ({
       ...prev,
       phase: GamePhases.GameEnded,

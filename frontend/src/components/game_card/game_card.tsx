@@ -1,8 +1,8 @@
 import { Card, Text } from '@mantine/core';
 import styles from './game_card.module.css';
-import type { GameCard } from '../../types/game';
+import type { GameCardProps } from '../../types/game';
 
-export type CardData = GameCard;
+export type CardData = GameCardProps;
 
 interface CardProps extends CardData {
     isSelected: boolean;
@@ -18,7 +18,7 @@ export const GameCard: React.FC<CardProps> = ({
     isSelected,
     onClick,
 }) => {
-    console.log(`GameCard: ${id} (${text}) - voteCount: ${voteCount}, isDiscarded: ${isDiscarded}, isSelected: ${isSelected}`);
+    // console.log(`GameCard: ${id} (${text}) - voteCount: ${voteCount}, isDiscarded: ${isDiscarded}, isSelected: ${isSelected}`);
     
     const isDisabled = isDiscarded || !onClick;
     
@@ -41,5 +41,3 @@ export const GameCard: React.FC<CardProps> = ({
         </Card>
     );
 };
-
-export default GameCard;

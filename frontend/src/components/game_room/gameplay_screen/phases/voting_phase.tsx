@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Paper, Text, Stack, Alert } from '@mantine/core';
 import { IconCheckbox } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
-import type { GameCard } from '../../../../types/game';
+import type { GameCardProps } from '../../../../types/game';
 
 interface VotingPhaseProps {
-  cards: GameCard[];
+  cards: GameCardProps[];
   currentHint: string;
   onVoteCard: (cardId: string, selected: boolean) => void;
   yourVotes: string[] | null;
@@ -21,12 +21,12 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
   votes,
   isGameMaster = false,
 }) => {
-  console.log('VotingPhase: Received cards:', cards);
-  console.log('VotingPhase: Cards length:', cards?.length);
-  console.log('VotingPhase: First card:', cards?.[0]);
-  console.log('VotingPhase: yourVotes:', yourVotes);
-  console.log('VotingPhase: votes:', votes);
-  console.log('VotingPhase: isGameMaster:', isGameMaster);
+  // console.log('VotingPhase: Received cards:', cards);
+  // console.log('VotingPhase: Cards length:', cards?.length);
+  // console.log('VotingPhase: First card:', cards?.[0]);
+  // console.log('VotingPhase: yourVotes:', yourVotes);
+  // console.log('VotingPhase: votes:', votes);
+  // console.log('VotingPhase: isGameMaster:', isGameMaster);
 
   const [selectedCardIds, setSelectedCardIds] = useState<Set<string>>(
     new Set(yourVotes || [])

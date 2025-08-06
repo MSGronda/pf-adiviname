@@ -253,65 +253,6 @@ export class WebSocketHandler {
     // save vote to redis and memory
     await gameRoomService.voteCard(room.code, nickname, cardId, selected);
 
-    // Get updated votes and send updated game state
-    const allVotes = await gameRoomService.getAllVotes(room.code);
-    const deckId = await gameRoomService.getDeckId(room.code);
-    if (deckId) {
-      const deck = await DeckService.getDeck(deckId);
-      if (deck) {
-        const discardedCards = await gameRoomService.getDiscardedCards(room.code);
-        
-        // Transform cards with updated vote counts
-        const transformedCards = deck.cards.map((cardText: string, index: number) => {
-          const cardId = `card-${index}`;
-          const voteCount = Object.values(allVotes).reduce((count, playerVotes) => {
-            return count + (playerVotes.includes(cardId) ? 1 : 0);
-          }, 0);
-          
-          const voters = Object.entries(allVotes)
-            .filter(([_, playerVotes]) => playerVotes.includes(cardId))
-            .map(([nickname]) => nickname);
-          
-          return {
-            id: cardId,
-            text: cardText,
-            voteCount,
-            voters,
-            isDiscarded: discardedCards.includes(cardId),
-          };
-        });
-
-        // Get the current hint (last selected hint)
-        const selectedHints = await gameRoomService.getHints(room.code);
-        const selectedHint = selectedHints.length > 0 ? selectedHints[selectedHints.length - 1] : null;
-
-        // Send updated game state to all players
-        for (const [socketId, socket] of room.sockets) {
-          const sessionId = socket.data.sessionId;
-          if (!sessionId) continue;
-          
-          const session = await gameRoomService.getSession(sessionId);
-          const playerNickname = session?.nickname;
-          if (!playerNickname) continue;
-          
-          const yourVotes = allVotes[playerNickname] || null;
-          
-          socket.emit(WSEvents.GAME_STATE, {
-            phase: GamePhase.VotingTime,
-            deck: {
-              ...deck,
-              cards: transformedCards,
-            },
-            discardedCards,
-            selectedHints,
-            selectedHint,
-            votes: allVotes,
-            yourVotes,
-          });
-        }
-      }
-    }
-
     // broadcast to the rest the voted card
     room.broadcast(WSEvents.CARD_VOTED, {
       nickname: nickname,

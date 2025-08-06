@@ -344,69 +344,6 @@ export class Room {
     }, 1000);
   }
 
-  private async sendVotingGameState() {
-    const deckId = await gameRoomService.getDeckId(this.code);
-    if (!deckId) {
-      console.error('❌ No deck ID found for room');
-      return;
-    }
-    const deck = await DeckService.getDeck(deckId);
-    if (!deck) {
-      console.error('❌ No deck found for deck ID:', deckId);
-      return;
-    }
-    const discardedCards = await gameRoomService.getDiscardedCards(this.code);
-    const selectedHints = await gameRoomService.getHints(this.code);
-    const allVotes = await gameRoomService.getAllVotes(this.code);
-
-    // Get the current hint (last selected hint)
-    const selectedHint = selectedHints.length > 0 ? selectedHints[selectedHints.length - 1] : null;
-
-    // Transform cards with vote counts
-    const transformedCards = deck.cards.map((cardText: string, index: number) => {
-      const cardId = `card-${index}`;
-      const voteCount = Object.values(allVotes).reduce((count, playerVotes) => {
-        return count + (playerVotes.includes(cardId) ? 1 : 0);
-      }, 0);
-      
-      const voters = Object.entries(allVotes)
-        .filter(([_, playerVotes]) => playerVotes.includes(cardId))
-        .map(([nickname]) => nickname);
-      
-      return {
-        id: cardId,
-        text: cardText,
-        voteCount,
-        voters,
-        isDiscarded: discardedCards.includes(cardId),
-      };
-    });
-
-    // Send game state with votes to all players
-    for (const [socketId, socket] of this.sockets) {
-      const sessionId = socket.data.sessionId;
-      if (!sessionId) continue;
-      
-      const session = await gameRoomService.getSession(sessionId);
-      const nickname = session?.nickname;
-      if (!nickname) continue;
-      
-      const yourVotes = allVotes[nickname] || null;
-      
-      socket.emit(WSEvents.GAME_STATE, {
-        phase: GamePhase.VotingTime,
-        deck: {
-          ...deck,
-          cards: transformedCards,
-        },
-        discardedCards,
-        selectedHints,
-        selectedHint,
-        votes: allVotes,
-        yourVotes,
-      });
-    }
-  }
 
   async startVotingPhase() {
     console.log('🕐 Starting voting phase with timer...');
@@ -415,9 +352,6 @@ export class Room {
 
     // set phase to voting
     await gameRoomService.setRoomPhase(this.code, GamePhase.VotingTime)
-    
-    // Get current game data with votes
-    await this.sendVotingGameState();
     
     // Start countdown timer
     let timeLeft = 30;

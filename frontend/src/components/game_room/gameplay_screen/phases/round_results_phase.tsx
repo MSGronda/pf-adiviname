@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Paper, Text, Stack, Alert, Badge, Group } from '@mantine/core';
 import { IconTrophy, IconX, IconCheck } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
-import type { GameCard } from '../../../../types/game';
+import type { GameCardProps } from '../../../../types/game';
 
 interface RoundResultsPhaseProps {
   discardedCards: string[];

@@ -2,20 +2,20 @@ import React from 'react';
 import { Text, Stack, Alert, Paper } from '@mantine/core';
 import { IconMessages } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
-import type { GameCard } from '../../../../types/game';
+import type { GameCardProps } from '../../../../types/game';
 
 interface DiscussionPhaseProps {
   currentHint: string;
-  cards: GameCard[];
+  cards: GameCardProps[];
 }
 
 const DiscussionPhase: React.FC<DiscussionPhaseProps> = ({
   currentHint,
   cards,
 }) => {
-  console.log('DiscussionPhase: Received cards:', cards);
-  console.log('DiscussionPhase: Cards length:', cards?.length);
-  console.log('DiscussionPhase: First card:', cards?.[0]);
+  // console.log('DiscussionPhase: Received cards:', cards);
+  // console.log('DiscussionPhase: Cards length:', cards?.length);
+  // console.log('DiscussionPhase: First card:', cards?.[0]);
 
   return (
     <Stack gap="md">

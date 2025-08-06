@@ -17,7 +17,7 @@ export const GamePhases = {
   GameEnded: 'game_ended' as const,
 } as const;
 
-export interface GameCard {
+export interface GameCardProps {
   id: string;
   text: string;
   voteCount: number;
@@ -35,7 +35,7 @@ export interface Deck {
   id: string;
   title: string;
   theme: string;
-  cards: GameCard[];
+  cards: GameCardProps[];
   hints: string[];
 }
 

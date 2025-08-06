@@ -148,7 +148,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         return () => {
             socket.off(WSEvents.PLAYERS_LIST, handlePlayersList);
             socket.off(WSEvents.PLAYER_LEFT_GAME, handlePlayerLeftGame);
-            socket.off(WSEvents.ERROR, handleError);
+            socket.off(WSEvents.GAME_ERROR, handleError);
             socket.off('disconnect', handleDisconnect);
         };
     }, [socket, onBackToLobby, isLeavingGame]);
