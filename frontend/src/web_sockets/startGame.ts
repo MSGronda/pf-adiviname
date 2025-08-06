@@ -15,7 +15,7 @@ export const startGame = (
   }
 
   if (onError) {
-    socket.once(WSEvents.ERROR, (error) => {
+    socket.once(WSEvents.GAME_ERROR, (error) => {
       onError(error.message || "Unknown error starting game");
     });
   }

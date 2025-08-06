@@ -13,7 +13,7 @@ export const reconnectRoom = (
       onSuccess(data.roomCode);
     });
   
-    socket.once(WSEvents.ERROR, (error) => {
+    socket.once(WSEvents.RECONNECT_ERROR, (error) => {
       onError(error.message || "Reconnect error");
     });
   };

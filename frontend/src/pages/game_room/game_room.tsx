@@ -140,7 +140,7 @@ const GameRoom: React.FC = () => {
             socket.off(WSEvents.USER_LEFT);
             // socket.off(WSEvents.GAME_STARTED); // Ya no lo escuchamos aquí
             socket.off(WSEvents.RECONNECTED);
-            socket.off(WSEvents.ERROR);
+            socket.off(WSEvents.GAME_ERROR);
         };
     }, [navigate, socket]);
 

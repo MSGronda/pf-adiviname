@@ -107,15 +107,15 @@ export class WebSocketHandler {
     } catch (error) {
       if (error instanceof GameRoomDoesNotExistException) {
         this.logger.warn(`Join failed - room does not exist [socketId=${socket.id}]`);
-        socket.emit(WSEvents.ERROR, { message: 'Invalid or expired room code' });
+        socket.emit(WSEvents.JOIN_ROOM_ERROR, { message: 'Invalid or expired room code' });
       }
       else if (error instanceof InvalidJoinGameTokenException) {
         this.logger.warn(`Join failed - invalid token [socketId=${socket.id}]`);
-        socket.emit(WSEvents.ERROR, { message: 'Invalid join token' })
+        socket.emit(WSEvents.JOIN_ROOM_ERROR, { message: 'Invalid join token' })
       } // TODO: else if (error instanceof GameRoomNotJoinableException) o algo asi
       else {
         this.logger.error(`Unexpected error in handleJoinRoom [error=${error}]`);
-        socket.emit(WSEvents.ERROR, { message: 'Unexpected error while joining room' });
+        socket.emit(WSEvents.JOIN_ROOM_ERROR, { message: 'Unexpected error while joining room' });
       }
     }
   }
@@ -124,13 +124,13 @@ export class WebSocketHandler {
     const sessionData = await gameRoomService.getSession(sessionId);
     if (!sessionData) {
       this.logger.warn(`Reconnect failed - session not found [sessionId=${sessionId}]`);
-      socket.emit(WSEvents.ERROR, { message: 'Invalid or expired session ID' });
+      socket.emit(WSEvents.RECONNECT_ERROR, { message: 'Invalid or expired session ID' });
       return;
     }
 
     if (!sessionData.used) {
       this.logger.warn(`Reconnect attempted without prior join [sessionId=${sessionId}]`);
-      socket.emit(WSEvents.ERROR, { message: 'Session not ready for reconnect' });
+      socket.emit(WSEvents.RECONNECT_ERROR, { message: 'Session not ready for reconnect' });
       return;
     }
 
@@ -160,12 +160,12 @@ export class WebSocketHandler {
           this.logger.info(`Recreated in-memory room during reconnect [roomCode=${roomCode}, state=${roomState}, players=${players.length}]`);
         } else {
           this.logger.warn(`Reconnect failed - room not in valid state for reconnection [roomCode=${roomCode}, state=${roomState}]`);
-          socket.emit(WSEvents.ERROR, { message: 'Room is no longer available for reconnection' });
+          socket.emit(WSEvents.RECONNECT_ERROR, { message: 'Room is no longer available for reconnection' });
           return;
         }
       } catch (error) {
         this.logger.warn(`Reconnect failed - room not found in Redis [roomCode=${roomCode}]`);
-        socket.emit(WSEvents.ERROR, { message: 'Room no longer exists' });
+        socket.emit(WSEvents.RECONNECT_ERROR, { message: 'Room no longer exists' });
         return;
       }
     }
@@ -184,7 +184,6 @@ export class WebSocketHandler {
 
     socket.emit(WSEvents.RECONNECTED, { roomCode });
     await room.sendReconnectionData(socket, nickname)
-    // socket.emit(WSEvents.LOBBY_STATE, await room.sendReconnectionData()); // TODO: change to return phase info (lobby, ingame etc.)
 
     room.broadcast(WSEvents.USER_JOINED, { nickname, socketId: socket.id, isAdmin }, socket);
   }
@@ -194,13 +193,13 @@ export class WebSocketHandler {
     if (!room) return;
 
     if (!room.isAdmin(socket)) {
-      socket.emit(WSEvents.ERROR, { message: "Solo el admin puede iniciar la partida." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "Solo el admin puede iniciar la partida." });
       return;
     }
 
     const players = await gameRoomService.getGameRoomPlayers(room.code)
     if ( players.length < 2) {
-      socket.emit(WSEvents.ERROR, { message: "Se necesitan al menos 2 jugadores para comenzar." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "Se necesitan al menos 2 jugadores para comenzar." });
       return;
     }
 
@@ -212,13 +211,13 @@ export class WebSocketHandler {
     if (!room) return;
 
     if (socket.id !== room.gameMasterSocket?.id) {
-      socket.emit(WSEvents.ERROR, { message: "Solo el Game Master puede seleccionar pistas." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "Solo el Game Master puede seleccionar pistas." });
       return;
     }
 
     const currentPhase = await gameRoomService.getRoomPhase(room.code);
     if (currentPhase !== GamePhase.WaitingForHint) {
-      socket.emit(WSEvents.ERROR, { message: "No se puede seleccionar una pista en esta fase." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "No se puede seleccionar una pista en esta fase." });
       return;
     }
 
@@ -238,14 +237,14 @@ export class WebSocketHandler {
     if (!room) return;
 
     if (socket.id === room.gameMasterSocket?.id) {
-      socket.emit(WSEvents.ERROR, { message: "El game master no puede votar cartas" });
+      socket.emit(WSEvents.GAME_ERROR, { message: "El game master no puede votar cartas" });
       return;
     }
 
     // Check voting phase
     const currentPhase = await gameRoomService.getRoomPhase(room.code);
     if (currentPhase !== GamePhase.VotingTime) {
-      socket.emit(WSEvents.ERROR, { message: "No se puede seleccionar una carta en esta fase." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "No se puede seleccionar una carta en esta fase." });
       return;
     }
 
@@ -328,7 +327,7 @@ export class WebSocketHandler {
     const room = this.socketToRoom.get(socket.id);
     if (!room) {
       console.log('❌ No room found for socket:', socket.id);
-      socket.emit(WSEvents.ERROR, { message: "No estás en una sala." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "No estás en una sala." });
       return;
     }
 
@@ -341,7 +340,7 @@ export class WebSocketHandler {
     } catch (error) {
       console.log('❌ Error getting players:', error);
       this.logger.error(`Error getting players [roomCode=${room.code}, error=${error}]`);
-      socket.emit(WSEvents.ERROR, { message: "Error al obtener la lista de jugadores." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "Error al obtener la lista de jugadores." });
     }
   }
 
@@ -350,14 +349,14 @@ export class WebSocketHandler {
     const room = this.socketToRoom.get(socket.id);
     if (!room) {
       console.log('❌ No room found for socket:', socket.id);
-      socket.emit(WSEvents.ERROR, { message: "No estás en una sala." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "No estás en una sala." });
       return;
     }
 
     const sessionId = socket.data.sessionId;
     if (!sessionId) {
       console.log('❌ No session ID for socket:', socket.id);
-      socket.emit(WSEvents.ERROR, { message: "Sesión inválida." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "Sesión inválida." });
       return;
     }
 
@@ -429,7 +428,7 @@ export class WebSocketHandler {
     } catch (error) {
       console.log('❌ Error leaving game:', error);
       this.logger.error(`Error leaving game [roomCode=${room.code}, error=${error}]`);
-      socket.emit(WSEvents.ERROR, { message: "Error al abandonar la partida." });
+      socket.emit(WSEvents.GAME_ERROR, { message: "Error al abandonar la partida." });
     }
   }
 

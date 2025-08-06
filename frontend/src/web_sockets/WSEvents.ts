@@ -28,5 +28,7 @@ export const WSEvents = {
     GAME_ENDED: 'game_ended',
     PLAYERS_LIST: 'players_list',
     PLAYER_LEFT_GAME: 'player_left_game',
-    ERROR: 'error'
+    JOIN_ROOM_ERROR: 'join_room_error',
+    RECONNECT_ERROR: 'reconnect_error',
+    GAME_ERROR: 'game_error',
 };

@@ -142,7 +142,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
 
         socket.on(WSEvents.PLAYERS_LIST, handlePlayersList);
         socket.on(WSEvents.PLAYER_LEFT_GAME, handlePlayerLeftGame);
-        socket.on(WSEvents.ERROR, handleError);
+        socket.on(WSEvents.GAME_ERROR, handleError);
         socket.on('disconnect', handleDisconnect);
 
         return () => {

@@ -17,7 +17,7 @@ export const joinRoom = (
       onSuccess(data.roomCode);
     });
 
-    socket.once(WSEvents.ERROR, (error) => {
+    socket.once(WSEvents.JOIN_ROOM_ERROR, (error) => {
       onError(error.message || "Unknown error");
     });
   }
