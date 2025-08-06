@@ -12,6 +12,7 @@ import { GamePhase, GameRoom, GameRoomMetaInfo, GameRoomPlayer, GameRoomUserType
 const ROOM_PREFIX = 'room';
 const MAX_ROOM_JOIN_ATTEMPTS = 5;
 const MAX_ROOM_CREATE_ATTEMPTS = 5;
+const TOTAL_CARDS = 16;
 
 export class GameRoomPersistence {
     private logger = logger.child({ label: this.constructor.name });
@@ -35,13 +36,7 @@ export class GameRoomPersistence {
     }
 
     private generateRandomIdx(): string {
-        const letters = ['A', 'B', 'C', 'D'];
-        const numbers = ['1', '2', '3', '4'];
-
-        const randomLetter = letters[Math.floor(Math.random() * letters.length)];
-        const randomNumber = numbers[Math.floor(Math.random() * numbers.length)];
-
-        return `${randomLetter}${randomNumber}`;
+        return Math.floor(Math.random() * TOTAL_CARDS).toString();
     }
 
     private generateRandomCode(length = 6): string {
