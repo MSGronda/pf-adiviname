@@ -1,4 +1,6 @@
-import { Button, Card, Text } from "@mantine/core";
+import { Button, Card, Text, Tooltip } from "@mantine/core";
+import { IconCopy } from "@tabler/icons-react";
+import { useState } from "react";
 import SimpleHeader from "../../simple_header/simple_header";
 import LobbyUserList from "../../user_lobby_item/lobby_user_list";
 import { type LobbyUser } from "../../user_lobby_item/user_lobby_item";
@@ -15,6 +17,17 @@ interface LobbyProps {
 const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame }) => {
     const currentUser = users.find(user => user.isPlayer);
     const isAdmin = currentUser?.isAdmin;
+    const [showCopiedTooltip, setShowCopiedTooltip] = useState(false);
+
+    const copyToClipboard = async () => {
+        try {
+            await navigator.clipboard.writeText(code);
+            setShowCopiedTooltip(true);
+            setTimeout(() => setShowCopiedTooltip(false), 2000);
+        } catch (err) {
+            console.error('Failed to copy code to clipboard:', err);
+        }
+    };
 
     return (
         <>
@@ -22,7 +35,22 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame }) => {
             <div className={styles.content}>
                 <div className={styles.texts}>
                     <Text fw={700} className={styles.lobby_text}>Sala de Espera</Text>
-                    <Text fw={700} c="gray" className={styles.code_text}>Código: {code}</Text>
+                    <div className={styles.code_container}>
+                        <Text fw={700} c="gray" className={styles.code_text}>Código: {code}</Text>
+                        <Tooltip 
+                            label={showCopiedTooltip ? "¡Copiado!" : "Copiar código"}
+                            withArrow
+                        >
+                            <Button
+                                variant="subtle"
+                                size="md"
+                                onClick={copyToClipboard}
+                                className={styles.copy_button}
+                            >
+                                <IconCopy size={20} />
+                            </Button>
+                        </Tooltip>
+                    </div>
                     <Text fw={500} c="gray" size="md">¡Compartí este código con tus amigos para que se unan!</Text>
                 </div>
                 <div className={styles.main_section}>
