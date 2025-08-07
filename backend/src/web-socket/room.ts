@@ -440,6 +440,15 @@ export class Room {
       return;
     }
 
+    // Check if only one card left
+    // If only one card is left, and secret card was not discarded, game ended: win
+    const discardedCards = await gameRoomService.getDiscardedCards(this.code);
+    if (discardedCards.length === TOTAL_CARD_AMOUNT - 1) {
+      await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
+      this.broadcast(WSEvents.GAME_ENDED, { result: 'win', secretCardId: secretCard });
+      return;
+    }
+
     setTimeout(() => {
       this.startNextRound();
     }, 5000);
