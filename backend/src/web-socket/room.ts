@@ -428,42 +428,56 @@ export class Room {
 
     this.broadcast(WSEvents.DISCARDED_CARDS, results);
 
-    // Was secret card discarded check
-    const secretCard = await gameRoomService.getSecretCardId(this.code);
-    if (!secretCard) {
-      // Todo que pingo hacemos, seria raro, tal vez cambiar algo de persistence
-      return;
+    // Check game end conditions
+    const gameEnded = await this.checkGameEndConditions();
+    
+    if (!gameEnded) {
+      // If game didn't end, proceed to next round after delay
+      setTimeout(() => {
+        this.startNextRound();
+      }, 5000);
     }
-    if (discardedThisRound.includes(secretCard)) {
-      await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
-      this.broadcast(WSEvents.GAME_ENDED, { result: 'loss', secretCardId: secretCard });
-      return;
+  }
+
+  private async checkGameEndConditions(): Promise<boolean> {
+    const [discardedCards, secretCard] = await Promise.all([
+      gameRoomService.getDiscardedCards(this.code),
+      gameRoomService.getSecretCardId(this.code)
+    ]);
+
+    if (!secretCard) {
+      console.error('❌ No secret card found, this should not happen');
+      return false;
     }
 
-    // Check if only one card left
-    // If only one card is left, and secret card was not discarded, game ended: win
-    const discardedCards = await gameRoomService.getDiscardedCards(this.code);
+    // Check if secret card was discarded (loss)
+    if (discardedCards.includes(secretCard)) {
+      await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
+      this.broadcast(WSEvents.GAME_ENDED, { result: 'loss', secretCardId: secretCard });
+      return true;
+    }
+
+    // Check if only one card remains (win)
     if (discardedCards.length === TOTAL_CARD_AMOUNT - 1) {
       await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
       this.broadcast(WSEvents.GAME_ENDED, { result: 'win', secretCardId: secretCard });
-      return;
+      return true;
     }
 
-    setTimeout(() => {
-      this.startNextRound();
-    }, 5000);
+    return false;
   }
 
   async startNextRound(){
     const currentHints = await gameRoomService.getHintsCount(this.code);
 
     if (!currentHints){
-      // TODO que pingo hacemos aca?
+      console.error('❌ No hints count found, this should not happen');
       return;
     }
 
     if (currentHints >= 5) {
-      // Game ended
+      // Game ended after 5 rounds, check final victory condition
+      // TODO: I think it is a loss, only case it could reach here is if there is more than 1 card left
       await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
       this.checkVictory();
     } else {
@@ -479,16 +493,14 @@ export class Room {
     ]);
 
     if (!secretCard){
+      console.error('❌ No secret card found in checkVictory, this should not happen');
       return;
     }
 
     const isVictory = this.isVictory(discardedCards, secretCard);
+    const result = isVictory ? 'win' : 'loss';
 
-    if (isVictory) {
-      this.broadcast(WSEvents.GAME_ENDED, {result: 'win', secretCardId: secretCard})
-    } else {
-      this.broadcast(WSEvents.GAME_ENDED, {result: 'loss', secretCardId: secretCard})
-    }
+    this.broadcast(WSEvents.GAME_ENDED, { result, secretCardId: secretCard });
   }
 
   isVictory(discardedCards: string[], secretCard: string): boolean {
@@ -501,7 +513,6 @@ export class Room {
     }
     // More than one card left, loss
     return false
-      
   }
 
   
