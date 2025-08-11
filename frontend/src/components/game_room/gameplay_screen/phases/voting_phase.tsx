@@ -2,24 +2,34 @@ import React, { useState, useEffect } from 'react';
 import { Paper, Text, Stack, Alert } from '@mantine/core';
 import { IconCheckbox } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
+import HintDisplay from './hint_display';
+import HintHistory from './hint_history';
 import type { GameCardProps } from '../../../../types/game';
 
 interface VotingPhaseProps {
   cards: GameCardProps[];
   currentHint: string;
+  currentHintPair: {hint1: string, hint2: string} | null;
+  round: number;
   onVoteCard: (cardId: string, selected: boolean) => void;
   yourVotes: string[] | null;
   votes: Record<string, string[]>;
   isGameMaster?: boolean;
+  selectedHints: string[];
+  deckHints: Array<{hint1: string, hint2: string}>;
 }
 
 const VotingPhase: React.FC<VotingPhaseProps> = ({
   cards,
   currentHint,
+  currentHintPair,
+  round,
   onVoteCard,
   yourVotes,
   votes,
   isGameMaster = false,
+  selectedHints,
+  deckHints,
 }) => {
   // console.log('VotingPhase: Received cards:', cards);
   // console.log('VotingPhase: Cards length:', cards?.length);
@@ -72,6 +82,12 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
 
   return (
     <Stack gap="md">
+      {/* Mostrar el historial completo de todas las hints seleccionadas */}
+      <HintHistory
+        selectedHints={selectedHints}
+        deckHints={deckHints}
+        currentRound={round}
+      />
       {isGameMaster ? (
         <Alert 
           icon={<IconCheckbox size="1rem" />} 

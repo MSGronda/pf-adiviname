@@ -22,6 +22,8 @@ interface gameplayProps {
     isConnected: boolean
     selectHint: (hint: string) => void
     voteCard: (cardId: string, selected: boolean) => void
+    getCurrentHint: () => string | null
+    getCurrentHintPair: () => {hint1: string, hint2: string} | null
 }
 
 interface Player {
@@ -36,7 +38,9 @@ const GameplayScreen: React.FC<gameplayProps> = ({
     onPlayAgain, 
     gameState, 
     selectHint, 
-    voteCard 
+    voteCard,
+    getCurrentHint,
+    getCurrentHintPair
 }) => {
     console.log('GameplayScreen: Rendering - phase:', gameState.phase, 'timeLeft:', gameState.timeLeft);
     
@@ -185,22 +189,36 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                 );
 
             case GamePhases.DiscussionTime:
+                const discussionHint = getCurrentHint();
+                const discussionHintPair = getCurrentHintPair();
+                console.log('DiscussionPhase: currentHint:', discussionHint, 'currentHintPair:', discussionHintPair);
                 return (
                     <DiscussionPhase
-                        currentHint={gameState.currentHint || ""}
+                        currentHint={discussionHint || ""}
+                        currentHintPair={discussionHintPair}
+                        round={gameState.round}
                         cards={gameState.deck?.cards || []}
+                        selectedHints={gameState.selectedHints}
+                        deckHints={gameState.deck?.hints || []}
                     />
                 );
 
             case GamePhases.VotingTime:
+                const votingHint = getCurrentHint();
+                const votingHintPair = getCurrentHintPair();
+                console.log('VotingPhase: currentHint:', votingHint, 'currentHintPair:', votingHintPair);
                 return (
                     <VotingPhase
                         cards={gameState.deck?.cards || []}
-                        currentHint={gameState.currentHint || ""}
+                        currentHint={votingHint || ""}
+                        currentHintPair={votingHintPair}
+                        round={gameState.round}
                         onVoteCard={voteCard}
                         yourVotes={gameState.yourVotes}
                         votes={gameState.votes}
                         isGameMaster={gameState.isGameMaster}
+                        selectedHints={gameState.selectedHints}
+                        deckHints={gameState.deck?.hints || []}
                     />
                 );
 
@@ -297,18 +315,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                 {/* RIGHT COLUMN */}
                 <Stack p="md" gap="md" style={{ flexGrow: 1 }}>
                     {/* SELECTED HINTS - Moved from sidebar to main area */}
-                    {gameState.selectedHints.length > 0 && (
-                        <Paper shadow="sm" p="md" radius="md" withBorder>
-                            <Text fw={700} size="md" mb="xs">Pistas dadas</Text>
-                            <Group gap="xs">
-                                {gameState.selectedHints.map((hint: string, index: number) => (
-                                    <Text key={index} size="sm" c="dimmed">
-                                        {index + 1}. {hint}
-                                    </Text>
-                                ))}
-                            </Group>
-                        </Paper>
-                    )}
+                    
                     
                     {renderPhaseContent()}
                 </Stack>

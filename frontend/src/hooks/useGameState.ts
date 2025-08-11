@@ -15,7 +15,7 @@ export interface GameState {
     cards: GameCardProps[];
     hints: Array<{hint1: string, hint2: string}>;
   } | null;
-  selectedHints: string[]; // Changed from Array<{hint1: string, hint2: string}> to string[]
+  selectedHints: string[]; // Array de hints seleccionadas por ronda
   discardedCards: string[];
   gameMaster: {
     nickname: string;
@@ -28,7 +28,6 @@ export interface GameState {
   votes: Record<string, string[]>;
   yourVotes: string[] | null;
   timeLeft: number;
-  currentHint: string | null; // Changed from {hint1: string, hint2: string} to string
   totalVotes: Record<string, number>;
   quorum: number;
   gameResult: 'win' | 'loss' | null;
@@ -60,7 +59,6 @@ export const useGameState = (nickname: string) => {
     votes: {},
     yourVotes: null,
     timeLeft: 0,
-    currentHint: null,
     totalVotes: {},
     quorum: 0,
     gameResult: null,
@@ -110,7 +108,6 @@ export const useGameState = (nickname: string) => {
     setGameState(prev => ({
       ...prev,
       phase: GamePhases.HintSelected,
-      currentHint: data.hint,
       selectedHints: [...prev.selectedHints, data.hint],
     }));
   }, []);
@@ -214,7 +211,8 @@ export const useGameState = (nickname: string) => {
       round: data.round,
       votes: {},
       yourVotes: null,
-      currentHint: null,
+      // NO limpiar selectedHints - mantener las hints de rondas anteriores
+      // NO limpiar secretCardId y secretCardName - mantener la carta secreta
     }));
   }, []);
 
@@ -242,11 +240,13 @@ export const useGameState = (nickname: string) => {
       round: data.round || 1, // Use round from backend
       phase: data.phase,
       deck: data.deck,
-      selectedHints: data.selectedHints || [],
+      // Preservar selectedHints existentes si no se reciben nuevas
+      selectedHints: data.selectedHints || prev.selectedHints,
       discardedCards: data.discardedCards || [],
       votes: data.votes || {},
       yourVotes: data.yourVotes || null,
-      currentHint: data.selectedHint || null,
+      totalVotes: data.totalVotes || {},
+      quorum: data.quorum || 0,
     }));
   }, []);
 
@@ -317,5 +317,16 @@ export const useGameState = (nickname: string) => {
     isConnected,
     selectHint,
     voteCard,
+    // Getters computados para evitar duplicación de estado
+    getCurrentHint: () => {
+      const roundIndex = gameState.round - 1;
+      console.log('getCurrentHint: round:', gameState.round, 'index:', roundIndex, 'selectedHints:', gameState.selectedHints);
+      return gameState.selectedHints[roundIndex] || null;
+    },
+    getCurrentHintPair: () => {
+      const roundIndex = gameState.round - 1;
+      console.log('getCurrentHintPair: round:', gameState.round, 'index:', roundIndex, 'deck hints:', gameState.deck?.hints);
+      return gameState.deck?.hints[roundIndex] || null;
+    },
   };
 }; 

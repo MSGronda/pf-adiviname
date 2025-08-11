@@ -19,6 +19,7 @@ const LobbyUserList: React.FC<LobbyUserListProps> = ({ users }) => {
                         nickname={user.nickname}
                         isAdmin={user.isAdmin}
                         isPlayer={user.isPlayer}
+                        socketId={user.socketId}
                     />
                 ))}
             </Stack>

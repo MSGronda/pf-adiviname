@@ -24,7 +24,7 @@ const GameRoom: React.FC = () => {
     const [nickname, setNickname] = useState<string>("");
     
     // Hook para obtener el estado del juego desde el backend (SOLO AQUÍ)
-    const { gameState: gameHookState, isConnected, selectHint, voteCard } = useGameState(nickname);
+    const { gameState: gameHookState, isConnected, selectHint, voteCard, getCurrentHint, getCurrentHintPair } = useGameState(nickname);
     
     // Usar roomState del backend en lugar de estado local
     const currentScreen = gameHookState.roomState === 'in_game' ? 'playing' : 'lobby';
@@ -179,6 +179,8 @@ const GameRoom: React.FC = () => {
                     isConnected={isConnected}
                     selectHint={selectHint}
                     voteCard={voteCard}
+                    getCurrentHint={getCurrentHint}
+                    getCurrentHintPair={getCurrentHintPair}
                 />
             default:
                 return null;

@@ -283,22 +283,10 @@ export class Room {
 
   private getSecretCardName(secretCardId: string, deck: Deck): string {
     if (!secretCardId || !deck?.cards) return secretCardId;
-    
-    // // Extract letter and number from secretCardId (C4 -> C=3, 4=4)
-    // const letter = secretCardId.charAt(0);
-    // const number = parseInt(secretCardId.slice(1));
-    
-    // // Convert letter to column index (A=0, B=1, C=2, D=3)
-    // const columnIndex = letter.charCodeAt(0) - 'A'.charCodeAt(0);
-    
-    // // Calculate card index: (row - 1) * 4 + column
-    // // Assuming 4x4 grid: A1=0, A2=4, A3=8, A4=12, B1=1, B2=5, etc.
-    // const cardIndex = (number - 1) * 4 + columnIndex;
+  
 
     const cardIndex = parseInt(secretCardId);
-    
-    // console.log(`Converting secretCardId: ${secretCardId} -> letter: ${letter}, number: ${number}, columnIndex: ${columnIndex}, cardIndex: ${cardIndex}`);
-    
+ 
     if (cardIndex >= 0 && cardIndex < deck.cards.length) {
       const cardName = deck.cards[cardIndex];
       console.log(`Found card: ${cardName}`);
