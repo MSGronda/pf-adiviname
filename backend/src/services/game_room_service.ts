@@ -174,6 +174,22 @@ export class GameRoomService {
         await gameRoomPersistence.deleteRoom(roomCode);
     }
 
+    public async clearDiscardedCards(roomCode: string): Promise<void> {
+        await gameRoomPersistence.clearDiscardedCards(roomCode);
+    }
+      
+    public async clearHints(roomCode: string): Promise<void> {
+        await gameRoomPersistence.clearHints(roomCode);
+    }
+    
+    public async clearSecretCard(roomCode: string): Promise<void> {
+        await gameRoomPersistence.clearSecretCard(roomCode);
+    }
+    
+    public async clearGamePhase(roomCode: string): Promise<void> {
+        await gameRoomPersistence.clearGamePhase(roomCode);
+    }
+
 }
 
 export const gameRoomService = new GameRoomService();

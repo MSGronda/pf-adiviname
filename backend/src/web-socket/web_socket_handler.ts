@@ -5,7 +5,7 @@ import { gameRoomService } from '../services/game_room_service';
 import { DeckService } from '../services/deck_service';
 import { GameRoomDoesNotExistException, InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
-import { GamePhase } from '../models/game_room';
+import { GamePhase, RoomState } from '../models/game_room';
 
 export class WebSocketHandler {
   private logger = logger.child({ label: this.constructor.name });
@@ -51,6 +51,11 @@ export class WebSocketHandler {
     socket.on(WSEvents.VOTE_CARD, async ({ nickname, cardId, selected }) => {
       this.logger.debug(`VOTE_CARD event received [socketId=${socket.id}, cardId=${cardId}]`);
       await this.handleVoteCard(socket, nickname, cardId, selected);
+    })
+
+    socket.on(WSEvents.START_NEW_GAME, async () => {
+      this.logger.debug(`START_NEW_GAME event received [socketId=${socket.id}]`);
+      await this.handleStartNewGame(socket);
     })
 
     socket.on(WSEvents.GET_PLAYERS, async () => {
@@ -261,6 +266,39 @@ export class WebSocketHandler {
     });
     
     console.log(`🗳️ Broadcasted CARD_VOTED event: ${nickname} ${selected ? 'voted for' : 'unvoted'} card ${cardId}`);
+  }
+
+  private async handleStartNewGame(socket: Socket) {
+    const room = this.socketToRoom.get(socket.id);
+    if (!room) {
+      console.log('❌ No room found for socket:', socket.id);
+      socket.emit(WSEvents.GAME_ERROR, { message: "No estás en una sala." });
+      return;
+    }
+    // check if admin emited event
+    if (!room.isAdmin(socket)) {
+      socket.emit(WSEvents.GAME_ERROR, { message: "Solo el admin puede comenzar la partida nueva." });
+      return;
+    }
+    // check that game is in game ended phase
+    const game_phase = await gameRoomService.getRoomPhase(room.code);
+    if (game_phase != GamePhase.GameEnded) { // can only start new game if it has ended
+      socket.emit(WSEvents.GAME_ERROR, { message: "No se puede comenzar una nueva partida si la anterior no termino" });
+      return;
+    }
+
+    // clear game data
+    await gameRoomService.clearVotes(room.code);
+    await gameRoomService.clearDiscardedCards(room.code);
+    await gameRoomService.clearHints(room.code);
+    await gameRoomService.clearSecretCard(room.code);
+    await gameRoomService.clearGamePhase(room.code);
+
+    // set room state to lobby
+    await gameRoomService.setRoomState(room.code, RoomState.Lobby);
+
+    // broadcast message
+    await room.startNewGame()
   }
 
   private async handleGetPlayers(socket: Socket) {

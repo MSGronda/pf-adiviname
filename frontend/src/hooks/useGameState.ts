@@ -226,6 +226,29 @@ export const useGameState = (nickname: string) => {
     }));
   }, []);
 
+  const handleNewGameStarted = useCallback(() => {
+    console.log('useGameState: NEW_GAME_STARTED received - resetting game state');
+    setGameState(prev => ({
+      ...prev,
+      roomState: 'lobby',
+      phase: GamePhases.WaitingForHint,
+      round: 1,
+      deck: null, // TODO: is this okay? when the game starts again the deck will be passed again
+      selectedHints: [],
+      discardedCards: [],
+      gameMaster: null,
+      isGameMaster: false,
+      secretCardId: null,
+      secretCardName: null,
+      votes: {},
+      yourVotes: null,
+      timeLeft: 0,
+      totalVotes: {},
+      quorum: 0,
+      gameResult: null,
+    }));
+  }, []);
+
   const handleGameState = useCallback((data: any) => {
     console.log('useGameState: GAME_STATE received:', data);
     console.log('useGameState: GAME_STATE - phase:', data.phase);
@@ -294,6 +317,7 @@ export const useGameState = (nickname: string) => {
     socket.on(WSEvents.NEXT_ROUND_STARTED, handleNextRoundStarted);
     socket.on(WSEvents.GAME_ENDED, handleGameEnded);
     socket.on(WSEvents.GAME_STATE, handleGameState);
+    socket.on(WSEvents.NEW_GAME_STARTED, handleNewGameStarted);
 
     return () => {
       socket.off('connect', handleConnect);
@@ -309,8 +333,9 @@ export const useGameState = (nickname: string) => {
       socket.off(WSEvents.NEXT_ROUND_STARTED, handleNextRoundStarted);
       socket.off(WSEvents.GAME_ENDED, handleGameEnded);
       socket.off(WSEvents.GAME_STATE, handleGameState);
+      socket.off(WSEvents.NEW_GAME_STARTED, handleNewGameStarted);
     };
-  }, [socket, handleGameStarted, handleSecretCard, handleHintSelected, handleDiscussionTime, handleVotingTime, handleCardVoted, handleVotingEnded, handleDiscardedCards, handleNextRoundStarted, handleGameEnded, handleGameState]);
+  }, [socket, handleGameStarted, handleSecretCard, handleHintSelected, handleDiscussionTime, handleVotingTime, handleCardVoted, handleVotingEnded, handleDiscardedCards, handleNextRoundStarted, handleGameEnded, handleGameState, handleNewGameStarted]);
 
   return {
     gameState,

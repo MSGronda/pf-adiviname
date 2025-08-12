@@ -503,5 +503,13 @@ export class Room {
     return false
   }
 
+  async startNewGame(){
+    this.gameMasterSocket = null;
+    this.clearTimerInterval();
+
+    this.broadcast(WSEvents.NEW_GAME_STARTED, {});
+    this.broadcast(WSEvents.LOBBY_STATE, this.getLobbyState())
+  }
+
   
 }

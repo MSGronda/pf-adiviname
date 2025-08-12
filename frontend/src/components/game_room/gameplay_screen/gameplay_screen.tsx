@@ -16,7 +16,6 @@ import { WSEvents } from "../../../web_sockets/WSEvents";
 
 interface gameplayProps {
     nickname: string
-    onBackToLobby: () => void
     onPlayAgain: () => void
     gameState: GameState
     isConnected: boolean
@@ -24,6 +23,7 @@ interface gameplayProps {
     voteCard: (cardId: string, selected: boolean) => void
     getCurrentHint: () => string | null
     getCurrentHintPair: () => {hint1: string, hint2: string} | null
+    isAdmin: boolean 
 }
 
 interface Player {
@@ -34,13 +34,13 @@ interface Player {
 
 const GameplayScreen: React.FC<gameplayProps> = ({ 
     nickname,
-    onBackToLobby, 
     onPlayAgain, 
     gameState, 
     selectHint, 
     voteCard,
     getCurrentHint,
-    getCurrentHintPair
+    getCurrentHintPair,
+    isAdmin
 }) => {
     console.log('GameplayScreen: Rendering - phase:', gameState.phase, 'timeLeft:', gameState.timeLeft);
     
@@ -83,7 +83,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                 if (isLeavingGame) {
                     console.log('GameplayScreen: Fallback redirect after 3 seconds');
                     setIsLeavingGame(false);
-                    onBackToLobby();
+                    // onBackToLobby();
                 }
             }, 3000);
         }
@@ -112,7 +112,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
             if (data.isLeavingPlayer || data.socketId === socket?.id) {
                 console.log('GameplayScreen: Current player left the game, redirecting to lobby');
                 setIsLeavingGame(false); // Reset the state
-                onBackToLobby();
+                // onBackToLobby();
                 return;
             }
             
@@ -137,7 +137,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                 setTimeout(() => {
                     console.log('GameplayScreen: Executing fallback redirect');
                     setIsLeavingGame(false);
-                    onBackToLobby();
+                    // onBackToLobby();
                 }, 500);
             } else {
                 console.log('GameplayScreen: Unexpected disconnect, not redirecting');
@@ -155,7 +155,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
             socket.off(WSEvents.GAME_ERROR, handleError);
             socket.off('disconnect', handleDisconnect);
         };
-    }, [socket, onBackToLobby, isLeavingGame]);
+    }, [socket, isLeavingGame]);
 
     const renderPhaseContent = () => {
         switch (gameState.phase) {
@@ -241,8 +241,8 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                         secretCardId={gameState.secretCardId || ""}
                         deck={gameState.deck}
                         discardedCards={gameState.discardedCards}
-                        onBackToLobby={onBackToLobby}
                         onPlayAgain={onPlayAgain}
+                        isAdmin={isAdmin}
                     />
                 );
 

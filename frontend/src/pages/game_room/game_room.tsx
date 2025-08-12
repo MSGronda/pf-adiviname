@@ -29,8 +29,13 @@ const GameRoom: React.FC = () => {
     // Usar roomState del backend en lugar de estado local
     const currentScreen = gameHookState.roomState === 'in_game' ? 'playing' : 'lobby';
 
+    // Determine if current user is admin
+    const currentUser = users.find(user => user.isPlayer);
+    const isAdmin = currentUser?.isAdmin || false;
+
     console.log('GameRoom: Current screen based on roomState:', currentScreen, 'roomState:', gameHookState.roomState);
     console.log('GameRoom: Full gameState:', gameHookState);
+    console.log('GameRoom: Current user is admin:', isAdmin);
 
     useEffect(() => {
         // Set page title
@@ -156,15 +161,26 @@ const GameRoom: React.FC = () => {
         );
     }
 
-    const handleBackToLobby = () => {
-        // TODO: Enviar evento al backend para cambiar roomState a 'lobby'
-        console.log("Back to lobby requested - should send event to backend");
+    const handlePlayAgain = () => {
+        console.log("Play again requested - sending START_NEW_GAME event");
+        socket.emit(WSEvents.START_NEW_GAME);
     }
 
-    const handlePlayAgain = () => {
-        // TODO: Implement play again functionality
-        console.log("Play again requested");
-    }
+    // Add handler for NEW_GAME_STARTED event
+    useEffect(() => {
+        if (!socket) return;
+
+        const handleNewGameStarted = () => {
+            console.log("GameRoom: NEW_GAME_STARTED received - game reset to lobby");
+            // The game state will be automatically updated when LOBBY_STATE is received
+        };
+
+        socket.on(WSEvents.NEW_GAME_STARTED, handleNewGameStarted);
+
+        return () => {
+            socket.off(WSEvents.NEW_GAME_STARTED, handleNewGameStarted);
+        };
+    }, [socket]);
 
     const renderScreen = () => {
         switch (currentScreen) {
@@ -173,7 +189,6 @@ const GameRoom: React.FC = () => {
             case "playing":
                 return <GameplayScreen 
                     nickname={nickname}
-                    onBackToLobby={handleBackToLobby}
                     onPlayAgain={handlePlayAgain}
                     gameState={gameHookState}
                     isConnected={isConnected}
@@ -181,6 +196,7 @@ const GameRoom: React.FC = () => {
                     voteCard={voteCard}
                     getCurrentHint={getCurrentHint}
                     getCurrentHintPair={getCurrentHintPair}
+                    isAdmin={isAdmin}
                 />
             default:
                 return null;

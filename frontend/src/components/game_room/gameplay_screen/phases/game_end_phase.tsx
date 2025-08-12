@@ -9,8 +9,8 @@ interface GameEndPhaseProps {
   secretCardId: string;
   deck: any;
   discardedCards: string[];
-  onBackToLobby: () => void;
   onPlayAgain: () => void;
+  isAdmin: boolean;
 }
 
 const GameEndPhase: React.FC<GameEndPhaseProps> = ({
@@ -18,8 +18,8 @@ const GameEndPhase: React.FC<GameEndPhaseProps> = ({
   secretCardId,
   deck,
   discardedCards,
-  onBackToLobby,
   onPlayAgain,
+  isAdmin,
 }) => {
   const isVictory = result === 'win';
   const secretCard = deck?.cards.find((card: any) => card.id === secretCardId);
@@ -123,14 +123,13 @@ const GameEndPhase: React.FC<GameEndPhaseProps> = ({
         </Stack>
       </Paper>
 
-      <Group justify="center" gap="md">
-        <Button variant="outline" onClick={onBackToLobby}>
-          Volver al lobby
-        </Button>
-        <Button onClick={onPlayAgain}>
-          Jugar otra vez
-        </Button>
-      </Group>
+      {isAdmin && (
+        <Group justify="center" gap="md">
+          <Button onClick={onPlayAgain}>
+            Jugar otra vez
+          </Button>
+        </Group>
+      )}
     </Stack>
   );
 };

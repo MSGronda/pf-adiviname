@@ -6,6 +6,7 @@ export const WSEvents = {
     SELECT_HINT: 'select_hint',     // Game master selects hint
     VOTE_CARD: 'vote_card',
     SUBMIT_CLUE: 'submit_clue',
+    START_NEW_GAME: 'start_new_game', // sends players to lobby
     GET_PLAYERS: 'get_players',     // Get current players in game
     LEAVE_GAME: 'leave_game',       // Player wants to leave the game
 
@@ -28,6 +29,7 @@ export const WSEvents = {
     GAME_ENDED: 'game_ended',
     PLAYERS_LIST: 'players_list',    // Send current players list
     PLAYER_LEFT_GAME: 'player_left_game', // Player left the game
+    NEW_GAME_STARTED: 'new_game_started',
     JOIN_ROOM_ERROR: 'join_room_error',
     RECONNECT_ERROR: 'reconnect_error',
     GAME_ERROR: 'game_error',

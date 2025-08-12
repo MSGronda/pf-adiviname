@@ -438,6 +438,45 @@ export class GameRoomPersistence {
         this.logger.info(`Completely deleted room from Redis [roomCode=${roomCode}]`);
     }
 
+    public async clearDiscardedCards(roomCode: string): Promise<void> {
+        const discardedKey = this.generateDiscardedCardsKey(roomCode);
+        
+        // Delete the Redis key that stores the discarded cards for this room
+        await redis.del(discardedKey);
+        
+        this.logger.debug(`Cleared discarded cards for room [roomCode=${roomCode}]`);
+    }
+    
+    public async clearHints(roomCode: string): Promise<void> {
+        const key = this.generateGameInfoKey(roomCode);
+        
+        // Clear selected hints and reset hint index
+        await redis.hset(key, [
+            'selectedHints', JSON.stringify([]),
+            'currentHintIndex', 0
+        ]);
+        
+        this.logger.debug(`Cleared hints for room [roomCode=${roomCode}]`);
+    }
+    
+    public async clearSecretCard(roomCode: string): Promise<void> {
+        const key = this.generateGameInfoKey(roomCode);
+        
+        // Remove the secret card ID
+        await redis.hdel(key, 'secret_key');
+        
+        this.logger.debug(`Cleared secret card for room [roomCode=${roomCode}]`);
+    }
+    
+    public async clearGamePhase(roomCode: string): Promise<void> {
+        const key = this.generateGameInfoKey(roomCode);
+        
+        // Clear the game phase (this will be reset when a new game starts)
+        await redis.hdel(key, 'phase');
+        
+        this.logger.debug(`Cleared game phase for room [roomCode=${roomCode}]`);
+    }
+
 
 }
 
