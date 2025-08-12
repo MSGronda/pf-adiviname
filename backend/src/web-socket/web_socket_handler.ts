@@ -441,7 +441,16 @@ export class WebSocketHandler {
       }
     } else {
       this.logger.info(`Player left room [roomCode=${room.code}, socketId=${socket.id}]`);
+      const session = await gameRoomService.getSession(sessionId);
+      const nickname = session?.nickname || 'Unknown';
+      
       room.broadcast(WSEvents.USER_LEFT, { socketId: socket.id })
+      room.broadcast(WSEvents.PLAYER_LEFT_GAME, { 
+        nickname, 
+        socketId: socket.id,
+        message: `${nickname} abandonó la partida`,
+        isLeavingPlayer: false
+      });
     }
    
     const storedSocketId = await gameRoomService.getSocketBinding(sessionId);

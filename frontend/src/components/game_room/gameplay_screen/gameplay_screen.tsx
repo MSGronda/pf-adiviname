@@ -1,6 +1,7 @@
 import React, { useState } from "react"
-import { Stack, Text, Paper, Box, Flex, Button, Progress, Group, Modal, Alert } from "@mantine/core"
-import { IconUsers, IconX } from '@tabler/icons-react';
+import { Stack, Text, Paper, Box, Flex, Button, Progress, Group, Modal, Alert, Notification } from "@mantine/core"
+import { IconUsers, IconX, IconInfoCircle } from '@tabler/icons-react';
+import { useNavigate } from "react-router-dom";
 import { GamePhases } from "../../../types"
 import type { GameState } from "../../../hooks/useGameState"
 import HintSelectionPhase from "./phases/hint_selection_phase"
@@ -13,6 +14,7 @@ import TransitionPhase from "./phases/transition_phase"
 import Timer from "./timer/timer";
 import { useSocket } from "../../../web_sockets/socketProvider";
 import { WSEvents } from "../../../web_sockets/WSEvents";
+import { UserService } from "../../../services/user_service";
 
 interface gameplayProps {
     nickname: string
@@ -45,12 +47,28 @@ const GameplayScreen: React.FC<gameplayProps> = ({
     console.log('GameplayScreen: Rendering - phase:', gameState.phase, 'timeLeft:', gameState.timeLeft);
     
     const socket = useSocket();
+    const navigate = useNavigate();
     const [showPlayersModal, setShowPlayersModal] = useState(false);
     const [players, setPlayers] = useState<Player[]>([]);
     const [isLoadingPlayers, setIsLoadingPlayers] = useState(false);
     const [isLeavingGame, setIsLeavingGame] = useState(false);
+    const [notifications, setNotifications] = useState<Array<{id: string, message: string, type: 'info' | 'warning'}>>([]);
     
     console.log('GameplayScreen: Modal state - showPlayersModal:', showPlayersModal, 'players:', players.length);
+
+    const addNotification = (message: string, type: 'info' | 'warning' = 'info') => {
+        const id = Date.now().toString();
+        setNotifications(prev => [...prev, { id, message, type }]);
+        
+        // Auto-remove notification after 5 seconds
+        setTimeout(() => {
+            setNotifications(prev => prev.filter(n => n.id !== id));
+        }, 5000);
+    };
+
+    const removeNotification = (id: string) => {
+        setNotifications(prev => prev.filter(n => n.id !== id));
+    };
 
     const handleViewPlayers = () => {
         console.log('GameplayScreen: Requesting players list...');
@@ -83,9 +101,24 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                 if (isLeavingGame) {
                     console.log('GameplayScreen: Fallback redirect after 3 seconds');
                     setIsLeavingGame(false);
-                    // onBackToLobby();
+                    redirectAfterLeave();
                 }
             }, 3000);
+        }
+    };
+
+    const redirectAfterLeave = () => {
+        // Clear session storage
+        sessionStorage.removeItem('JoinToken');
+        sessionStorage.removeItem('SessionId');
+        
+        // Redirect based on authentication status
+        if (UserService.isAuthenticated()) {
+            console.log('GameplayScreen: User is authenticated, redirecting to /home');
+            navigate('/home');
+        } else {
+            console.log('GameplayScreen: User is not authenticated, redirecting to /');
+            navigate('/');
         }
     };
 
@@ -108,18 +141,24 @@ const GameplayScreen: React.FC<gameplayProps> = ({
             console.log('GameplayScreen: isLeavingPlayer flag:', data.isLeavingPlayer);
             console.log('GameplayScreen: Socket ID match:', data.socketId === socket?.id);
             
-            // Check if the current player left the game
+            // Check if the current player is the one leaving
             if (data.isLeavingPlayer || data.socketId === socket?.id) {
-                console.log('GameplayScreen: Current player left the game, redirecting to lobby');
+                console.log('GameplayScreen: Current player left the game, redirecting');
                 setIsLeavingGame(false); // Reset the state
-                // onBackToLobby();
+                redirectAfterLeave();
                 return;
             }
             
-            // Show notification that another player left
+            // This is another player leaving - show notification
             console.log('GameplayScreen: Another player left the game:', data.nickname);
-            // You could add a toast notification here
+            addNotification(`${data.nickname} abandonó la partida`, 'warning');
         };
+
+        const handlePlayerJoined = (data: {nickname: string, socketId: string, isAdmin: false }) => {
+            // this is a player reconnection, show notification
+            addNotification(`${data.nickname} se unió a la partida`, 'info');
+
+        }
 
         const handleError = (data: { message: string }) => {
             console.log('GameplayScreen: WebSocket error:', data);
@@ -133,11 +172,11 @@ const GameplayScreen: React.FC<gameplayProps> = ({
             // If the user was trying to leave the game, redirect to lobby
             // This is a fallback in case the PLAYER_LEFT_GAME event doesn't arrive
             if (isLeavingGame) {
-                console.log('GameplayScreen: User was leaving game, redirecting to lobby after disconnect');
+                console.log('GameplayScreen: User was leaving game, redirecting after disconnect');
                 setTimeout(() => {
                     console.log('GameplayScreen: Executing fallback redirect');
                     setIsLeavingGame(false);
-                    // onBackToLobby();
+                    redirectAfterLeave();
                 }, 500);
             } else {
                 console.log('GameplayScreen: Unexpected disconnect, not redirecting');
@@ -145,17 +184,19 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         };
 
         socket.on(WSEvents.PLAYERS_LIST, handlePlayersList);
+        socket.on(WSEvents.USER_JOINED, handlePlayerJoined);
         socket.on(WSEvents.PLAYER_LEFT_GAME, handlePlayerLeftGame);
         socket.on(WSEvents.GAME_ERROR, handleError);
         socket.on('disconnect', handleDisconnect);
 
         return () => {
             socket.off(WSEvents.PLAYERS_LIST, handlePlayersList);
+            socket.off(WSEvents.USER_JOINED, handlePlayerJoined);
             socket.off(WSEvents.PLAYER_LEFT_GAME, handlePlayerLeftGame);
             socket.off(WSEvents.GAME_ERROR, handleError);
             socket.off('disconnect', handleDisconnect);
         };
-    }, [socket, isLeavingGame]);
+    }, [socket, isLeavingGame, navigate]);
 
     const renderPhaseContent = () => {
         switch (gameState.phase) {
@@ -258,6 +299,30 @@ const GameplayScreen: React.FC<gameplayProps> = ({
     console.log('GameplayScreen: About to render modal with showPlayersModal:', showPlayersModal);
     return (
         <Box p="md" h="100vh">
+            {/* Notifications */}
+            <div style={{
+                position: 'fixed',
+                top: '20px',
+                right: '20px',
+                zIndex: 1000,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px'
+            }}>
+                {notifications.map((notification) => (
+                    <Notification
+                        key={notification.id}
+                        title={notification.type === 'warning' ? 'Jugador desconectado' : 'Información'}
+                        color={notification.type === 'warning' ? 'orange' : 'blue'}
+                        icon={notification.type === 'warning' ? <IconX size="1rem" /> : <IconInfoCircle size="1rem" />}
+                        onClose={() => removeNotification(notification.id)}
+                        style={{ minWidth: '300px' }}
+                    >
+                        {notification.message}
+                    </Notification>
+                ))}
+            </div>
+
             <Flex gap="md" h="100vh">
                 {/* LEFT COLUMN */}
                 <Flex
