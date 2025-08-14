@@ -142,6 +142,10 @@ export class GameRoomService {
         return gameRoomPersistence.selectGameMaster(roomCode);
     }
 
+    public async getCurrentGameMaster(roomCode: string): Promise<string | null> {
+        return gameRoomPersistence.getCurrentGameMaster(roomCode);
+    }
+
     public async getDeckId(roomCode: string): Promise<number | null> {
         return await gameRoomPersistence.getDeckId(roomCode);
     }

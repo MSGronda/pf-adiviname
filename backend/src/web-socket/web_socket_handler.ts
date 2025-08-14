@@ -179,6 +179,17 @@ export class WebSocketHandler {
     room.addPlayer(socket, isAdmin);
     await gameRoomService.addPlayerToRoom(room.code, nickname, isAdmin )
 
+    // Check if reconnecting player is admin or game master and update socket references if needed
+    if (isAdmin) {
+      await room.updateAdminSocket(socket);
+    }
+
+    // Check if reconnecting player is the current game master
+    const currentGameMaster = await gameRoomService.getCurrentGameMaster(room.code);
+    if (currentGameMaster === nickname) {
+      await room.updateGameMasterSocket(socket);
+    }
+
     // set socket binding just like in handle join room
     socket.data.sessionId = sessionId;
     await gameRoomService.setSocketBinding(sessionId, socket.id)

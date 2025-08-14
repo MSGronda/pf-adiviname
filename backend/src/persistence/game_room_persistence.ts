@@ -333,6 +333,11 @@ export class GameRoomPersistence {
         return selectedNickname;
     }
 
+    public async getCurrentGameMaster(roomCode: string): Promise<string | null> {
+        const gameKey = this.generateGameInfoKey(roomCode);
+        return await redis.hget(gameKey, 'gameMasterNickname');
+    }
+
     public async getDeckId(roomCode: string): Promise<number | null> {
         const key = this.generateMetaInfoKey(roomCode)
 

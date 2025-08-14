@@ -270,6 +270,8 @@ export const useGameState = (nickname: string) => {
       yourVotes: data.yourVotes || null,
       totalVotes: data.totalVotes || {},
       quorum: data.quorum || 0,
+      gameMaster: data.gameMaster || prev.gameMaster,
+      isGameMaster: data.gameMaster?.nickname === data.nickname,
     }));
   }, []);
 

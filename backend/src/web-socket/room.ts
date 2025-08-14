@@ -30,8 +30,21 @@ export class Room {
     }
   }
 
+  // Add method to update game master socket
+  async updateGameMasterSocket(socket: Socket) {
+    this.gameMasterSocket = socket;
+  }
+
+  updateAdminSocket(socket: Socket) {
+    this.adminSocket = socket;
+  }
+
   isAdmin(socket: Socket): boolean {
     return this.adminSocket?.id === socket.id;
+  }
+
+  isGameMaster(socket: Socket): boolean {
+    return this.gameMasterSocket?.id === socket.id
   }
 
   removePlayer(socket: Socket) {
@@ -146,6 +159,9 @@ export class Room {
     const currentHints = await gameRoomService.getHintsCount(this.code);
     const currentRound = (currentHints || 0) + 1;
     
+    // Get current game master information
+    const gameMasterNickname = await gameRoomService.getCurrentGameMaster(this.code);
+    
     const basePayload = {
       phase,
       roomState: RoomState.InGame, // Add roomState to indicate we're in game
@@ -156,6 +172,12 @@ export class Room {
       },
       discardedCards,
       selectedHints,
+      gameMaster: gameMasterNickname ? {
+        nickname: gameMasterNickname,
+        socketId: this.gameMasterSocket?.id,
+        isAdmin: this.gameMasterSocket ? this.isAdmin(this.gameMasterSocket) : false
+      } : null,
+      nickname: nickname
     };
     
     console.log('🔄 sendReconnectionData: Sending GAME_STATE with roomState:', RoomState.InGame);
@@ -165,6 +187,19 @@ export class Room {
     const selectedHint = selectedHints.length > 0 ? selectedHints[selectedHints.length - 1] : null;
     console.log('🔄 sendReconnectionData: Current hint:', selectedHint);
     console.log('🔄 sendReconnectionData: All selected hints:', selectedHints);
+
+    // send game master the secret card regardless of phase
+    if (this.isGameMaster(socket)) {
+      // Send secret card information to reconnecting game master
+      const secretCardId = await gameRoomService.getSecretCardId(this.code);
+      if (secretCardId) {
+        const secretCardName = this.getSecretCardName(secretCardId, deck);
+        socket.emit(WSEvents.SECRET_CARD, {
+          secretCardId: secretCardId,
+          secretCardName: secretCardName
+        });
+      }
+    }
 
     switch (phase) {
       case GamePhase.WaitingForHint:
