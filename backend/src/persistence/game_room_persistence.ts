@@ -280,10 +280,13 @@ export class GameRoomPersistence {
         // Save the updated list
         await redis.hset(key, 'selectedHints', JSON.stringify(hints));
       
-        // Update hint index (optional, only if you need it for something else)
-        await redis.hincrby(key, 'currentHintIndex', 1);
-      
         return hints.length - 1; // return the index of the new hint
+    }
+
+    // for when the round ends
+    public async increaseHintIndex(roomCode: string): Promise<void> {
+        const key = this.generateGameInfoKey(roomCode);
+        await redis.hincrby(key, 'currentHintIndex', 1);
     }
 
     public async getHints(roomCode: string): Promise<string[]> {

@@ -442,6 +442,9 @@ export class Room {
       await gameRoomService.addDiscardedCards(this.code, discardedThisRound);
     }
 
+    // Increase round idx in redis
+    await gameRoomService.increaseHintIndex(this.code);
+
     // Broadcast results
     const results = {
         discarded: discardedThisRound,

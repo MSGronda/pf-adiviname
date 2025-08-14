@@ -122,6 +122,10 @@ export class GameRoomService {
         return gameRoomPersistence.pushSelectedHint(roomCode, hint)
     }
 
+    public async increaseHintIndex(roomCode: string): Promise<void> {
+        return gameRoomPersistence.increaseHintIndex(roomCode);
+    }
+
     public async getHints(roomCode: string): Promise<string[]> {
         return gameRoomPersistence.getHints(roomCode);
     }
