@@ -26,7 +26,7 @@ export interface GameState {
   secretCardId: string | null;
   secretCardName: string | null;
   votes: Record<string, string[]>;
-  yourVotes: string[] | null;
+  yourVotes: string[];
   timeLeft: number;
   totalVotes: Record<string, number>;
   quorum: number;
@@ -57,7 +57,7 @@ export const useGameState = (nickname: string) => {
     secretCardId: null,
     secretCardName: null,
     votes: {},
-    yourVotes: null,
+    yourVotes: [],
     timeLeft: 0,
     totalVotes: {},
     quorum: 0,
@@ -210,7 +210,7 @@ export const useGameState = (nickname: string) => {
       phase: GamePhases.WaitingForHint,
       round: data.round,
       votes: {},
-      yourVotes: null,
+      yourVotes: [],
       // NO limpiar selectedHints - mantener las hints de rondas anteriores
       // NO limpiar secretCardId y secretCardName - mantener la carta secreta
     }));
@@ -241,7 +241,7 @@ export const useGameState = (nickname: string) => {
       secretCardId: null,
       secretCardName: null,
       votes: {},
-      yourVotes: null,
+      yourVotes: [],
       timeLeft: 0,
       totalVotes: {},
       quorum: 0,
@@ -267,7 +267,7 @@ export const useGameState = (nickname: string) => {
       selectedHints: data.selectedHints || prev.selectedHints,
       discardedCards: data.discardedCards || [],
       votes: data.votes || {},
-      yourVotes: data.yourVotes || null,
+      yourVotes: Array.isArray(data.yourVotes) ? data.yourVotes : [],
       totalVotes: data.totalVotes || {},
       quorum: data.quorum || 0,
       gameMaster: data.gameMaster || prev.gameMaster,
@@ -281,8 +281,23 @@ export const useGameState = (nickname: string) => {
   }, [socket]);
 
   const voteCard = useCallback((cardId: string, selected: boolean) => {
-    socket.emit(WSEvents.VOTE_CARD, { nickname, cardId, selected });
-  }, [socket, nickname]);
+    // Optimistically update yourVotes for instant UI feedback
+    setGameState(prev => {
+      let newYourVotes = prev.yourVotes;
+      if (selected) {
+        if (!newYourVotes.includes(cardId)) {
+          newYourVotes = [...newYourVotes, cardId];
+        }
+      } else {
+        newYourVotes = newYourVotes.filter(id => id !== cardId);
+      }
+      return {
+        ...prev,
+        yourVotes: newYourVotes,
+      };
+    });
+    socket.emit(WSEvents.VOTE_CARD, { cardId, selected });
+  }, [socket]);
 
   // Socket connection management
   useEffect(() => {
@@ -356,4 +371,4 @@ export const useGameState = (nickname: string) => {
       return gameState.deck?.hints[roundIndex] || null;
     },
   };
-}; 
+};

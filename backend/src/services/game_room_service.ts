@@ -154,11 +154,11 @@ export class GameRoomService {
         return await gameRoomPersistence.getDeckId(roomCode);
     }
 
-    public async voteCard(roomCode: string, nickname: string, cardId: string, selected: boolean): Promise<void> {
+    public async voteCard(roomCode: string, nickname: string, cardId: string, selected: boolean): Promise<boolean> {
         if (selected) {
-            gameRoomPersistence.pushVoteCard(roomCode, nickname, cardId);
+            return gameRoomPersistence.pushVoteCard(roomCode, nickname, cardId);
         }else {
-            gameRoomPersistence.deleteVoteCard(roomCode, nickname, cardId);
+            return gameRoomPersistence.deleteVoteCard(roomCode, nickname, cardId);
         }
     }
 

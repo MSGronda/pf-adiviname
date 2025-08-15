@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import { Paper, Text, Stack, Alert } from '@mantine/core';
 import { IconCheckbox } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
-import HintDisplay from './hint_display';
 import HintHistory from './hint_history';
 import type { GameCardProps } from '../../../../types/game';
 
@@ -12,7 +11,7 @@ interface VotingPhaseProps {
   currentHintPair: {hint1: string, hint2: string} | null;
   round: number;
   onVoteCard: (cardId: string, selected: boolean) => void;
-  yourVotes: string[] | null;
+  yourVotes: string[];
   votes: Record<string, string[]>;
   isGameMaster?: boolean;
   selectedHints: string[];
@@ -38,27 +37,18 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
   // console.log('VotingPhase: votes:', votes);
   // console.log('VotingPhase: isGameMaster:', isGameMaster);
 
-  const [selectedCardIds, setSelectedCardIds] = useState<Set<string>>(
-    new Set(yourVotes || [])
+  const selectedCardIds = useMemo(
+    () => new Set(yourVotes || []),
+    [yourVotes]
   );
 
-  // Sync selectedCardIds with yourVotes when it changes (e.g., on reconnect)
-  useEffect(() => {
-    console.log('VotingPhase: Syncing selectedCardIds with yourVotes:', yourVotes);
-    setSelectedCardIds(new Set(yourVotes || []));
-  }, [yourVotes]);
+  // Prevent voting until yourVotes is loaded (not null/undefined)
+  const votesLoaded = Array.isArray(yourVotes);
 
   const handleCardClick = (cardId: string) => {
-    console.log('VotingPhase: Card clicked:', cardId);
-    const newSelected = new Set(selectedCardIds);
-    if (newSelected.has(cardId)) {
-      newSelected.delete(cardId);
-      onVoteCard(cardId, false);
-    } else {
-      newSelected.add(cardId);
-      onVoteCard(cardId, true);
-    }
-    setSelectedCardIds(newSelected);
+    if (!votesLoaded) return; // Prevents voting until votes are loaded
+    const isSelected = selectedCardIds.has(cardId);
+    onVoteCard(cardId, !isSelected);
   };
 
   // Calculate vote counts for each card
@@ -119,8 +109,13 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
           cards={cardsWithVotes}
           selectedCardIds={selectedCardIds}
           onCardClick={handleCardClick}
-          disabled={isGameMaster}
+          disabled={isGameMaster || !votesLoaded}
         />
+        {!votesLoaded && (
+          <Alert color="gray" title="Cargando votos...">
+            <Text size="sm">Esperando sincronización de tus votos. Por favor espera.</Text>
+          </Alert>
+        )}
       </Paper>
 
       <Paper shadow="sm" p="md" radius="md" withBorder>
@@ -137,4 +132,4 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
   );
 };
 
-export default VotingPhase; 
+export default VotingPhase;

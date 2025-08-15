@@ -46,11 +46,11 @@ export class WebSocketHandler {
     socket.on(WSEvents.SELECT_HINT, async ({ hint }) => {
       this.logger.debug(`SELECT_HINT event received [socketId=${socket.id}, hint=${hint}]`);
       await this.handleSelectHint(socket, hint);
-    } )
+    })
 
-    socket.on(WSEvents.VOTE_CARD, async ({ nickname, cardId, selected }) => {
+    socket.on(WSEvents.VOTE_CARD, async ({ cardId, selected }) => {
       this.logger.debug(`VOTE_CARD event received [socketId=${socket.id}, cardId=${cardId}]`);
-      await this.handleVoteCard(socket, nickname, cardId, selected);
+      await this.handleVoteCard(socket, cardId, selected);
     })
 
     socket.on(WSEvents.START_NEW_GAME, async () => {
@@ -157,7 +157,7 @@ export class WebSocketHandler {
       try {
         const roomState = await gameRoomService.getRoomState(roomCode);
         const players = await gameRoomService.getGameRoomPlayers(roomCode);
-        
+
         // Only allow reconnection if room is in lobby state or if there are still active players
         if (roomState === 'lobby' || players.length > 0) {
           room = new Room(roomCode);
@@ -177,7 +177,7 @@ export class WebSocketHandler {
 
     // Add player socket to room and in redis
     room.addPlayer(socket, isAdmin);
-    await gameRoomService.addPlayerToRoom(room.code, nickname, isAdmin )
+    await gameRoomService.addPlayerToRoom(room.code, nickname, isAdmin)
 
     // Check if reconnecting player is admin or game master and update socket references if needed
     if (isAdmin) {
@@ -214,7 +214,7 @@ export class WebSocketHandler {
     }
 
     const players = await gameRoomService.getGameRoomPlayers(room.code)
-    if ( players.length < 2) {
+    if (players.length < 2) {
       socket.emit(WSEvents.GAME_ERROR, { message: "Se necesitan al menos 2 jugadores para comenzar." });
       return;
     }
@@ -248,7 +248,7 @@ export class WebSocketHandler {
   }
 
   // Variable selected is for determining if the player voted for the card or undid it
-  private async handleVoteCard(socket: Socket, nickname: string, cardId: string, selected: boolean) {
+  private async handleVoteCard(socket: Socket, cardId: string, selected: boolean) {
     const room = this.socketToRoom.get(socket.id);
     if (!room) return;
 
@@ -264,18 +264,23 @@ export class WebSocketHandler {
       return;
     }
 
+    const sessionId = socket.data.sessionId;
+    const session = await gameRoomService.getSession(sessionId);
+    const nickname = session?.nickname || 'Unknown';
+
     console.log(`🗳️ Vote received: ${nickname} ${selected ? 'voted for' : 'unvoted'} card ${cardId}`);
 
     // save vote to redis and memory
-    await gameRoomService.voteCard(room.code, nickname, cardId, selected);
+    const realized = await gameRoomService.voteCard(room.code, nickname, cardId, selected);
 
     // broadcast to the rest the voted card
-    room.broadcast(WSEvents.CARD_VOTED, {
-      nickname: nickname,
-      cardId: cardId,
-      selected: selected
-    });
-    
+    if (realized) {
+      room.broadcast(WSEvents.CARD_VOTED, {
+        nickname: nickname,
+        cardId: cardId,
+        selected: selected
+      });
+    }
     console.log(`🗳️ Broadcasted CARD_VOTED event: ${nickname} ${selected ? 'voted for' : 'unvoted'} card ${cardId}`);
   }
 
@@ -358,8 +363,8 @@ export class WebSocketHandler {
 
       // Notify the leaving player first (so they can handle redirection)
       console.log('🚪 Sending PLAYER_LEFT_GAME to leaving player with isLeavingPlayer: true');
-      socket.emit(WSEvents.PLAYER_LEFT_GAME, { 
-        nickname, 
+      socket.emit(WSEvents.PLAYER_LEFT_GAME, {
+        nickname,
         socketId: socket.id,
         message: `${nickname} abandonó la partida`,
         isLeavingPlayer: true
@@ -376,8 +381,8 @@ export class WebSocketHandler {
 
       // Notify other players
       console.log('🚪 Notifying other players');
-      room.broadcast(WSEvents.PLAYER_LEFT_GAME, { 
-        nickname, 
+      room.broadcast(WSEvents.PLAYER_LEFT_GAME, {
+        nickname,
         socketId: socket.id,
         message: `${nickname} abandonó la partida`,
         isLeavingPlayer: false
@@ -400,12 +405,12 @@ export class WebSocketHandler {
       if (room.isEmpty()) {
         this.logger.info(`Room is empty after player left, deleting [roomCode=${room.code}]`);
         this.activeRooms.delete(room.code);
-        
+
         // Check if we should also clean up Redis
         try {
           const roomState = await gameRoomService.getRoomState(room.code);
           const players = await gameRoomService.getGameRoomPlayers(room.code);
-          
+
           // If room is in lobby state and empty, clean up Redis completely
           if (roomState === 'lobby' && players.length === 0) {
             this.logger.info(`Room is empty and in lobby state, cleaning up Redis [roomCode=${room.code}]`);
@@ -436,12 +441,12 @@ export class WebSocketHandler {
     if (room.isEmpty()) { // Sin sockets en room
       this.logger.info(`Room is empty after disconnect, deleting [roomCode=${room.code}]`);
       this.activeRooms.delete(room.code)
-      
+
       // Check if we should also clean up Redis
       try {
         const roomState = await gameRoomService.getRoomState(room.code);
         const players = await gameRoomService.getGameRoomPlayers(room.code);
-        
+
         // If room is in lobby state and empty, clean up Redis completely
         if (roomState === 'lobby' && players.length === 0) {
           this.logger.info(`Room is empty and in lobby state after disconnect, cleaning up Redis [roomCode=${room.code}]`);
@@ -454,16 +459,16 @@ export class WebSocketHandler {
       this.logger.info(`Player left room [roomCode=${room.code}, socketId=${socket.id}]`);
       const session = await gameRoomService.getSession(sessionId);
       const nickname = session?.nickname || 'Unknown';
-      
+
       room.broadcast(WSEvents.USER_LEFT, { socketId: socket.id })
-      room.broadcast(WSEvents.PLAYER_LEFT_GAME, { 
-        nickname, 
+      room.broadcast(WSEvents.PLAYER_LEFT_GAME, {
+        nickname,
         socketId: socket.id,
         message: `${nickname} abandonó la partida`,
         isLeavingPlayer: false
       });
     }
-   
+
     const storedSocketId = await gameRoomService.getSocketBinding(sessionId);
     if (storedSocketId === socket.id) {
       await gameRoomService.clearSocketBinding(sessionId);

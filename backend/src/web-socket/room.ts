@@ -216,7 +216,7 @@ export class Room {
 
       case GamePhase.VotingTime:
         const allVotes = await gameRoomService.getAllVotes(this.code);
-        const yourVotes = allVotes[nickname] || null;
+        const yourVotes = Array.isArray(allVotes[nickname]) ? allVotes[nickname] : [];
         socket.emit(WSEvents.GAME_STATE, {
           ...basePayload,
           selectedHint,

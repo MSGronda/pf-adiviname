@@ -348,7 +348,7 @@ export class GameRoomPersistence {
         return Number(deckId);
     }
 
-    public async pushVoteCard(roomCode: string, nickname: string, cardId: string): Promise<void> {
+    public async pushVoteCard(roomCode: string, nickname: string, cardId: string): Promise<boolean> {
         const voteInfoKey = this.generateVoteInfoKey(roomCode);
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
 
@@ -366,10 +366,12 @@ export class GameRoomPersistence {
         if (!votes.includes(cardId)) {
             votes.push(cardId);
             await redis.hset(voteInfoKey, nickname, JSON.stringify(votes));
+            return true;
         }
+        return false; // Card already voted by this user, no change made
     }
 
-    public async deleteVoteCard(roomCode: string, nickname: string, cardId: string): Promise<void> {
+    public async deleteVoteCard(roomCode: string, nickname: string, cardId: string): Promise<boolean> {
         const voteInfoKey = this.generateVoteInfoKey(roomCode);
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
 
@@ -382,9 +384,13 @@ export class GameRoomPersistence {
 
         const existingVotesJson = await redis.hget(voteInfoKey, nickname);
 
-        if (!existingVotesJson) return;
+        if (!existingVotesJson) return false;
 
         let votes: string[] = JSON.parse(existingVotesJson);
+        // Only proceed if the card was actually voted
+        if (!votes.includes(cardId)) {
+            return false;
+        }
         const updatedVotes = votes.filter(v => v !== cardId);
 
         if (updatedVotes.length === 0) {
@@ -393,6 +399,7 @@ export class GameRoomPersistence {
             await redis.hset(voteInfoKey, nickname, JSON.stringify(updatedVotes));
         }
 
+        return true;
     }
 
     public async clearVotes(roomCode: string): Promise<void> {
