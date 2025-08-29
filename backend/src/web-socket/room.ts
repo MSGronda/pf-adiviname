@@ -466,9 +466,10 @@ export class Room {
   }
 
   private async checkGameEndConditions(): Promise<boolean> {
-    const [discardedCards, secretCard] = await Promise.all([
+    const [discardedCards, secretCard, deckId] = await Promise.all([
       gameRoomService.getDiscardedCards(this.code),
-      gameRoomService.getSecretCardId(this.code)
+      gameRoomService.getSecretCardId(this.code),
+      gameRoomService.getDeckId(this.code)
     ]);
 
     if (!secretCard) {
@@ -476,21 +477,72 @@ export class Room {
       return false;
     }
 
+    // Get deck information
+    let deck = null;
+    if (deckId) {
+      const rawDeck = await DeckService.getDeck(deckId);
+      if (rawDeck) {
+        // Transform cards from strings to objects with id and text
+        const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
+          id: index.toString(),
+          text: cardText,
+          voteCount: 0,
+          voters: null,
+          isDiscarded: discardedCards.includes(index.toString()),
+        }));
+        
+        deck = {
+          ...rawDeck,
+          cards: transformedCards,
+        };
+      }
+    }
+
     // Check if secret card was discarded (loss)
     if (discardedCards.includes(secretCard)) {
       await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
-      this.broadcast(WSEvents.GAME_ENDED, { result: 'loss', secretCardId: secretCard });
+      console.log('🎯 Broadcasting GAME_ENDED (LOSS - secret discarded):', { 
+        result: 'loss', 
+        secretCardId: secretCard,
+        deck: deck ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length } : null,
+        discardedCards
+      });
+      this.broadcast(WSEvents.GAME_ENDED, { 
+        result: 'loss', 
+        secretCardId: secretCard,
+        deck,
+        discardedCards
+      });
       return true;
     }
 
-    // Check if only one card remains (win)
-    if (discardedCards.length === TOTAL_CARD_AMOUNT - 1) {
+    // Check if only one card remains (win) y no fue descartada la secreta
+    else if (discardedCards.length === TOTAL_CARD_AMOUNT - 1 && !discardedCards.includes(secretCard)) {
       await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
-      this.broadcast(WSEvents.GAME_ENDED, { result: 'win', secretCardId: secretCard });
+      console.log('🎯 Broadcasting GAME_ENDED (WIN):', { 
+        result: 'win', 
+        secretCardId: secretCard,
+        deck: deck ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length } : null,
+        discardedCards
+      });
+      this.broadcast(WSEvents.GAME_ENDED, { 
+        result: 'win', 
+        secretCardId: secretCard,
+        deck,
+        discardedCards
+      });
       return true;
     }
 
-    return false;
+    // quedo mas de una carta - continuar juego
+    else {
+      console.log('🎯 Game continues - more than one card left:', { 
+        secretCardId: secretCard,
+        discardedCardsCount: discardedCards.length,
+        remainingCards: TOTAL_CARD_AMOUNT - discardedCards.length
+      });
+      return false; // Juego continúa
+    }
   }
 
   async startNextRound(){
@@ -513,9 +565,10 @@ export class Room {
   }
 
   async checkVictory() {
-    const [discardedCards, secretCard] = await Promise.all([
+    const [discardedCards, secretCard, deckId] = await Promise.all([
       gameRoomService.getDiscardedCards(this.code),
-      gameRoomService.getSecretCardId(this.code)
+      gameRoomService.getSecretCardId(this.code),
+      gameRoomService.getDeckId(this.code)
     ]);
 
     if (!secretCard){
@@ -523,10 +576,42 @@ export class Room {
       return;
     }
 
+    // Get deck information
+    let deck = null;
+    if (deckId) {
+      const rawDeck = await DeckService.getDeck(deckId);
+      if (rawDeck) {
+        // Transform cards from strings to objects with id and text
+        const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
+          id: index.toString(),
+          text: cardText,
+          voteCount: 0,
+          voters: null,
+          isDiscarded: discardedCards.includes(index.toString()),
+        }));
+        
+        deck = {
+          ...rawDeck,
+          cards: transformedCards,
+        };
+      }
+    }
+
     const isVictory = this.isVictory(discardedCards, secretCard);
     const result = isVictory ? 'win' : 'loss';
 
-    this.broadcast(WSEvents.GAME_ENDED, { result, secretCardId: secretCard });
+    console.log('🎯 Broadcasting GAME_ENDED (checkVictory):', { 
+      result, 
+      secretCardId: secretCard,
+      deck: deck ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length } : null,
+      discardedCards
+    });
+    this.broadcast(WSEvents.GAME_ENDED, { 
+      result, 
+      secretCardId: secretCard,
+      deck,
+      discardedCards
+    });
   }
 
   isVictory(discardedCards: string[], secretCard: string): boolean {

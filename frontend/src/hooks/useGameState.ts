@@ -218,11 +218,18 @@ export const useGameState = (nickname: string) => {
 
   const handleGameEnded = useCallback((data: any) => {
     console.log('useGameState: GAME_ENDED received:', data);
+    console.log('useGameState: GAME_ENDED - secretCardId:', data.secretCardId);
+    console.log('useGameState: GAME_ENDED - result:', data.result);
+    console.log('useGameState: GAME_ENDED - deck:', data.deck);
+    console.log('useGameState: GAME_ENDED - discardedCards:', data.discardedCards);
+    
     setGameState(prev => ({
       ...prev,
       phase: GamePhases.GameEnded,
-      secretCardId: data.result.secretCardId,
-      gameResult: data.result.result,
+      secretCardId: data.secretCardId,
+      gameResult: data.result,
+      deck: data.deck,
+      discardedCards: data.discardedCards || [],
     }));
   }, []);
 

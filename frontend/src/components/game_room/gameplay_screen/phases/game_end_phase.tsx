@@ -2,7 +2,7 @@ import React from 'react';
 import { Paper, Text, Stack, Alert, Badge, Group, Button } from '@mantine/core';
 import { IconTrophy, IconX, IconCheck, IconStar } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
-import type { GameCardProps } from '../../../../types/game';
+
 
 interface GameEndPhaseProps {
   result: 'win' | 'loss';
@@ -21,8 +21,11 @@ const GameEndPhase: React.FC<GameEndPhaseProps> = ({
   onPlayAgain,
   isAdmin,
 }) => {
+  console.log('GameEndPhase: Props received:', { result, secretCardId, deck, discardedCards });
   const isVictory = result === 'win';
+  console.log('GameEndPhase: isVictory:', isVictory);
   const secretCard = deck?.cards.find((card: any) => card.id === secretCardId);
+  console.log('GameEndPhase: secretCard found:', secretCard);
   const remainingCards = deck?.cards.filter((card: any) => !discardedCards.includes(card.id)) || [];
 
   return (
@@ -35,7 +38,7 @@ const GameEndPhase: React.FC<GameEndPhaseProps> = ({
         <Text size="sm">
           {isVictory 
             ? "¡Felicitaciones! Han logrado descartar todas las cartas incorrectas."
-            : "La carta secreta fue descartada. Mejor suerte la próxima vez."
+            : "La carta secreta no fue adivinada. Mejor suerte la próxima vez."
           }
         </Text>
       </Alert>
