@@ -3,7 +3,7 @@ import { InvalidDeckException } from '../exceptions/deck_exceptions';
 import { DeckService } from '../services/deck_service';
 
 export class DeckController {
-    public router: Router = Router()
+    public router: Router = Router();
 
     constructor() {
         this.init();
@@ -18,9 +18,9 @@ export class DeckController {
 
         this.router.get('/:code', async (req: Request, res: Response) => {
             const { code } = req.params;
-            
+
             if (isNaN(Number(code))) {
-                throw new InvalidDeckException("Code must be a number");
+                throw new InvalidDeckException('Code must be a number');
             }
 
             const deck = await DeckService.getDeck(parseInt(code, 10));

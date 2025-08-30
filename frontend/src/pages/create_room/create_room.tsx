@@ -40,11 +40,11 @@ const CreateRoom: React.FC = () => {
 
     useEffect(() => {
         // Set page title
-        document.title = "Crear sala - Adiviname";
+        document.title = 'Crear sala - Adiviname';
 
         // Check if user is authenticated
         if (!UserService.isAuthenticated()) {
-            navigate("/login");
+            navigate('/login');
             return;
         }
 
@@ -59,7 +59,7 @@ const CreateRoom: React.FC = () => {
             setDecks(response.decks);
         } catch (error: any) {
             const { error_description } = parseBackendError(error);
-            setError(error_description || "Error al cargar los mazos");
+            setError(error_description || 'Error al cargar los mazos');
         } finally {
             setIsLoadingDecks(false);
         }
@@ -69,18 +69,18 @@ const CreateRoom: React.FC = () => {
         e.preventDefault();
 
         if (!selectedDeck) {
-            setError("Selecciona un mazo de cartas");
+            setError('Selecciona un mazo de cartas');
             return;
         }
 
         setIsCreating(true);
-        setError("");
+        setError('');
 
         try {
             const response = await GameRoomService.createRoom(selectedDeck.id);
 
             // Store the token in session storage for WebSocket connection
-            sessionStorage.setItem("JoinToken", response.token);
+            sessionStorage.setItem('JoinToken', response.token);
             const decoded = decodeJoinToken(response.token);
             if (decoded) {
                 sessionStorage.setItem('SessionId', decoded.sessionId);
@@ -88,19 +88,18 @@ const CreateRoom: React.FC = () => {
 
             // Navigate to the game room
             navigate(`/game/${response.code}`);
-
         } catch (error: any) {
             const { error_message: code, error_description } = parseBackendError(error);
 
             switch (code) {
-                case "unauthorized":
-                    setError("No tienes permisos para crear una sala");
+                case 'unauthorized':
+                    setError('No tienes permisos para crear una sala');
                     break;
-                case "invalid_deck":
-                    setError("El mazo seleccionado no es válido");
+                case 'invalid_deck':
+                    setError('El mazo seleccionado no es válido');
                     break;
                 default:
-                    setError(error_description || "Error al crear la sala");
+                    setError(error_description || 'Error al crear la sala');
             }
         } finally {
             setIsCreating(false);
@@ -115,7 +114,7 @@ const CreateRoom: React.FC = () => {
     const handleModalSelect = () => {
         if (modalDeck) {
             setSelectedDeck(modalDeck);
-            setError("");
+            setError('');
         }
         setIsModalOpen(false);
         setModalDeck(null);
@@ -135,11 +134,7 @@ const CreateRoom: React.FC = () => {
             <Title className={styles.title}>Crear Nueva Sala</Title>
 
             <form onSubmit={handleCreateRoom} className={styles.form}>
-                <button
-                    type="button"
-                    className={styles.backButton}
-                    onClick={handleBack}
-                >
+                <button type="button" className={styles.backButton} onClick={handleBack}>
                     ← Volver al inicio
                 </button>
 
@@ -157,10 +152,10 @@ const CreateRoom: React.FC = () => {
                         </div>
                     ) : (
                         <div className={styles.deckOptions}>
-                            {decks.map((deck) => (
+                            {decks.map(deck => (
                                 <div
                                     key={deck.id}
-                                    className={`${styles.deckOption} ${selectedDeck?.id === deck.id ? styles.selected : ""}`}
+                                    className={`${styles.deckOption} ${selectedDeck?.id === deck.id ? styles.selected : ''}`}
                                     onClick={() => handleDeckClick(deck)}
                                 >
                                     <div className={styles.deckHeader}>
@@ -188,7 +183,7 @@ const CreateRoom: React.FC = () => {
                     className={styles.createButton}
                     disabled={isCreating || !selectedDeck || isLoadingDecks}
                 >
-                    {isCreating ? "Creando sala..." : "Crear sala"}
+                    {isCreating ? 'Creando sala...' : 'Crear sala'}
                 </button>
             </form>
 
@@ -204,4 +199,4 @@ const CreateRoom: React.FC = () => {
     );
 };
 
-export default CreateRoom; 
+export default CreateRoom;

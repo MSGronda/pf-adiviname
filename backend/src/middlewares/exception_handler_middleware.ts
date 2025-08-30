@@ -1,9 +1,13 @@
 import { NextFunction, Request, Response } from 'express';
-import GeneralException from "../exceptions/general_exception";
-import { StatusCodes } from "http-status-codes";
+import GeneralException from '../exceptions/general_exception';
+import { StatusCodes } from 'http-status-codes';
 
-const ExceptionHandlerMiddleware = (error: Error, request: Request, response: Response, next: NextFunction) : void => {
-
+const ExceptionHandlerMiddleware = (
+    error: Error,
+    request: Request,
+    response: Response,
+    _next: NextFunction
+): void => {
     // Custom exceptions
     if (error instanceof GeneralException) {
         response.status(error.httpStatus).json({
@@ -11,8 +15,8 @@ const ExceptionHandlerMiddleware = (error: Error, request: Request, response: Re
                 request_id: request.headers.requestId,
                 status_code: error.httpStatus,
                 message: error.message,
-                ...error.additionalFields
-            }
+                ...error.additionalFields,
+            },
         });
         return;
     }
@@ -23,12 +27,12 @@ const ExceptionHandlerMiddleware = (error: Error, request: Request, response: Re
             error: {
                 request_id: request.headers.requestId,
                 status_code: StatusCodes.INTERNAL_SERVER_ERROR,
-                message: "Internal server error",
-                error: "internal_server_error"
-            }
+                message: 'Internal server error',
+                error: 'internal_server_error',
+            },
         });
         return;
     }
-}
+};
 
 export default ExceptionHandlerMiddleware;

@@ -1,7 +1,6 @@
-import { SimpleGrid } from "@mantine/core";
-import { GameCard } from "../game_card/game_card";
-import type { CardData } from "../game_card/game_card";
-
+import { SimpleGrid } from '@mantine/core';
+import { GameCard } from '../game_card/game_card';
+import type { CardData } from '../game_card/game_card';
 
 interface CardGridProps {
     cards: CardData[];
@@ -10,13 +9,15 @@ interface CardGridProps {
     disabled?: boolean;
 }
 
-const CardGrid: React.FC<CardGridProps> = ({ cards, selectedCardIds, onCardClick, disabled = false }) => {
+const CardGrid: React.FC<CardGridProps> = ({
+    cards,
+    selectedCardIds,
+    onCardClick,
+    disabled = false,
+}) => {
     return (
-        <SimpleGrid
-            cols={4}
-            spacing="xs"
-        >
-            {cards.map((card) => (
+        <SimpleGrid cols={4} spacing="xs">
+            {cards.map(card => (
                 <GameCard
                     key={card.id}
                     id={card.id}
@@ -29,7 +30,7 @@ const CardGrid: React.FC<CardGridProps> = ({ cards, selectedCardIds, onCardClick
                 />
             ))}
         </SimpleGrid>
-    )
-}
+    );
+};
 
 export default CardGrid;

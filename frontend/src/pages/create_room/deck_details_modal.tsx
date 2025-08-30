@@ -1,6 +1,6 @@
-import React from "react";
-import type { DeckDTO } from "../../services/dtos/deck_dtos";
-import styles from "./deck_details_modal.module.css";
+import React from 'react';
+import type { DeckDTO } from '../../services/dtos/deck_dtos';
+import styles from './deck_details_modal.module.css';
 
 interface DeckDetailsModalProps {
     deck: DeckDTO;
@@ -10,11 +10,13 @@ interface DeckDetailsModalProps {
 }
 
 const DeckDetailsModal: React.FC<DeckDetailsModalProps> = ({ deck, isOpen, onClose, onSelect }) => {
-    if (!isOpen) return null;
+    if (!isOpen) {
+        return null;
+    }
 
     return (
         <div className={styles.modalOverlay} onClick={onClose}>
-            <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalContent} onClick={e => e.stopPropagation()}>
                 <div className={styles.modalHeader}>
                     <h2 className={styles.deckTitle}>{deck.title}</h2>
                     <button className={styles.closeButton} onClick={onClose}>
@@ -34,9 +36,7 @@ const DeckDetailsModal: React.FC<DeckDetailsModalProps> = ({ deck, isOpen, onClo
                         <div className={styles.cardsGrid}>
                             {deck.cards.map((card, index) => (
                                 <div key={index} className={styles.card}>
-                                    <div className={styles.cardContent}>
-                                        {card}
-                                    </div>
+                                    <div className={styles.cardContent}>{card}</div>
                                 </div>
                             ))}
                         </div>
@@ -72,4 +72,4 @@ const DeckDetailsModal: React.FC<DeckDetailsModalProps> = ({ deck, isOpen, onClo
     );
 };
 
-export default DeckDetailsModal; 
+export default DeckDetailsModal;

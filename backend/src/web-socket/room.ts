@@ -5,641 +5,673 @@ import { DeckService } from '../services/deck_service';
 import { gameRoomService } from '../services/game_room_service';
 import { WSEvents } from './wsEvents';
 
-
-
-
 const TOTAL_CARD_AMOUNT = 16;
 
 export class Room {
-  code: string;
-  private io: SocketIOServer;
-  private timerInterval: NodeJS.Timeout | null = null;
-  private gameMasterSocketId: string | null = null;
+    code: string;
+    private io: SocketIOServer;
+    private timerInterval: NodeJS.Timeout | null = null;
+    private gameMasterSocketId: string | null = null;
 
-  constructor(io: SocketIOServer, code: string) {
-    this.io = io;
-    this.code = code;
-  }
-
-  addPlayer(socket: Socket, isAdmin: boolean) {
-    socket.join(this.code);
-  }
-
-  // Add method to update game master socket
-  async updateGameMasterSocket(socket: Socket) {
-    this.gameMasterSocketId = socket.id;
-  }
-
-  updateAdminSocket(socket: Socket) {
-    // No-op; admin is resolved via Redis
-  }
-
-  async isAdmin(socket: Socket): Promise<boolean> {
-    const sessionId = socket.data.sessionId;
-    if (!sessionId) return false;
-    const session = await gameRoomService.getSession(sessionId);
-    if (!session) return false;
-    try {
-      const roomInfo = await gameRoomService.getRoom(this.code);
-      return roomInfo.metaInfo.admin === session.nickname;
-    } catch {
-      return false;
+    constructor(io: SocketIOServer, code: string) {
+        this.io = io;
+        this.code = code;
     }
-  }
 
-  async isGameMaster(socket: Socket): Promise<boolean> {
-    const sessionId = socket.data.sessionId;
-    if (!sessionId) return false;
-    const session = await gameRoomService.getSession(sessionId);
-    if (!session) return false;
-    const currentGameMaster = await gameRoomService.getCurrentGameMaster(this.code);
-    return currentGameMaster === session.nickname;
-  }
-
-  removePlayer(socket: Socket) {
-    socket.leave(this.code);
-  }
-
-  broadcast(event: string, data: object, exceptSocket?: Socket) {
-    if (exceptSocket) {
-      this.io.to(this.code).except(exceptSocket.id).emit(event, data);
-    } else {
-      this.io.to(this.code).emit(event, data);
+    addPlayer(socket: Socket, _isAdmin: boolean) {
+        socket.join(this.code);
     }
-  }
 
-  async getLobbyState() {
-    const sockets = await this.io.in(this.code).fetchSockets();
-    const playerStates = await Promise.all(
-      sockets.map(async (socket) => {
+    // Add method to update game master socket
+    async updateGameMasterSocket(socket: Socket) {
+        this.gameMasterSocketId = socket.id;
+    }
+
+    updateAdminSocket(_socket: Socket) {
+        // No-op; admin is resolved via Redis
+    }
+
+    async isAdmin(socket: Socket): Promise<boolean> {
         const sessionId = socket.data.sessionId;
-        let nickname = 'Unknown';
-        let isAdmin = false;
-        if (sessionId) {
-          const session = await gameRoomService.getSession(sessionId);
-          if (session?.nickname) {
-            nickname = session.nickname;
-          }
-          if (session?.roomCode === this.code) {
-            try {
-              const roomInfo = await gameRoomService.getRoom(this.code);
-              isAdmin = roomInfo.metaInfo.admin === session.nickname;
-            } catch {}
-          }
+        if (!sessionId) {
+            return false;
         }
+        const session = await gameRoomService.getSession(sessionId);
+        if (!session) {
+            return false;
+        }
+        try {
+            const roomInfo = await gameRoomService.getRoom(this.code);
+            return roomInfo.metaInfo.admin === session.nickname;
+        } catch {
+            return false;
+        }
+    }
+
+    async isGameMaster(socket: Socket): Promise<boolean> {
+        const sessionId = socket.data.sessionId;
+        if (!sessionId) {
+            return false;
+        }
+        const session = await gameRoomService.getSession(sessionId);
+        if (!session) {
+            return false;
+        }
+        const currentGameMaster = await gameRoomService.getCurrentGameMaster(this.code);
+        return currentGameMaster === session.nickname;
+    }
+
+    removePlayer(socket: Socket) {
+        socket.leave(this.code);
+    }
+
+    broadcast(event: string, data: object, exceptSocket?: Socket) {
+        if (exceptSocket) {
+            this.io.to(this.code).except(exceptSocket.id).emit(event, data);
+        } else {
+            this.io.to(this.code).emit(event, data);
+        }
+    }
+
+    async getLobbyState() {
+        const sockets = await this.io.in(this.code).fetchSockets();
+        const playerStates = await Promise.all(
+            sockets.map(async socket => {
+                const sessionId = socket.data.sessionId;
+                let nickname = 'Unknown';
+                let isAdmin = false;
+                if (sessionId) {
+                    const session = await gameRoomService.getSession(sessionId);
+                    if (session?.nickname) {
+                        nickname = session.nickname;
+                    }
+                    if (session?.roomCode === this.code) {
+                        try {
+                            const roomInfo = await gameRoomService.getRoom(this.code);
+                            isAdmin = roomInfo.metaInfo.admin === session.nickname;
+                        } catch {
+                            /* empty */
+                        }
+                    }
+                }
+                return {
+                    socketId: socket.id,
+                    nickname,
+                    isAdmin,
+                };
+            })
+        );
+
         return {
-          socketId: socket.id,
-          nickname,
-          isAdmin
+            players: playerStates,
         };
-      })
-    );
-
-    return {
-      players: playerStates
-    };
-  }
-
-  getInGameState(gameMasterNickname:string, deck: Deck, gameMasterSocketId?: string | null) {
-    console.log('📊 Building getInGameState with:');
-    console.log('  - gameMasterNickname:', gameMasterNickname);
-    console.log('  - gameMasterSocketId exists:', !!this.gameMasterSocketId);
-    console.log('  - gameMasterSocketId:', this.gameMasterSocketId);
-    console.log('  - deck exists:', !!deck);
-    console.log('  - deck.id:', deck?.id);
-    
-    // Transform cards from strings to objects with id and text
-    const transformedCards = deck.cards.map((cardText: string, index: number) => ({
-      id: index.toString(),
-      text: cardText,
-      voteCount: 0,
-      voters: null,
-      isDiscarded: false,
-    }));
-    
-    const state = {
-      roomState: RoomState.InGame, // Incluir el estado de la sala
-      gameMaster: {
-        nickname: gameMasterNickname, // TODO: change to obtain gameMasterNickname from redis? to handle reconnect?
-        socketId: gameMasterSocketId || this.gameMasterSocketId || null,
-        isAdmin: false
-      },
-      deck: {
-        id: deck.id,
-        title: deck.title,
-        theme: deck.theme,
-        cards: transformedCards,
-        hints: deck.hints,
-      }
-    };
-    
-    console.log('📊 Built state:', JSON.stringify(state, null, 2));
-    return state;
-  }
-
-  async sendReconnectionData(socket: Socket, nickname: string) {
-    const status = await gameRoomService.getRoomState(this.code);
-
-    if (status === RoomState.Lobby) {
-      socket.emit(WSEvents.LOBBY_STATE, await this.getLobbyState());
-      return;
-    } 
-    // In game
-    const phase = await gameRoomService.getRoomPhase(this.code);
-    const deckId = await gameRoomService.getDeckId(this.code);
-    if (deckId === null){
-      return;
-    }
-    const deck = await DeckService.getDeck(deckId);
-    const discardedCards = await gameRoomService.getDiscardedCards(this.code);
-    const selectedHints = await gameRoomService.getHints(this.code);
-
-    // Transform cards from strings to objects with id and text
-    const transformedCards = deck.cards.map((cardText: string, index: number) => ({
-      id: index.toString(),
-      text: cardText,
-      voteCount: 0,
-      voters: null,
-      isDiscarded: discardedCards.includes(index.toString()),
-    }));
-
-    // Calculate current round based on hints count
-    const currentHints = await gameRoomService.getHintsCount(this.code);
-    const currentRound = (currentHints || 0) + 1;
-    
-    // Get current game master information
-    const gameMasterNickname = await gameRoomService.getCurrentGameMaster(this.code);
-    
-    const basePayload = {
-      phase,
-      roomState: RoomState.InGame, // Add roomState to indicate we're in game
-      round: currentRound, // Add current round
-      deck: {
-        ...deck,
-        cards: transformedCards,
-      },
-      discardedCards,
-      selectedHints,
-      gameMaster: gameMasterNickname ? {
-        nickname: gameMasterNickname,
-        socketId: await this.getGameMasterSocketId(gameMasterNickname),
-        isAdmin: false
-      } : null,
-      nickname: nickname
-    };
-    
-    console.log('🔄 sendReconnectionData: Sending GAME_STATE with roomState:', RoomState.InGame);
-    console.log('🔄 sendReconnectionData: Base payload:', basePayload);
-
-    // Get the current hint (last selected hint)
-    const selectedHint = selectedHints.length > 0 ? selectedHints[selectedHints.length - 1] : null;
-    console.log('🔄 sendReconnectionData: Current hint:', selectedHint);
-    console.log('🔄 sendReconnectionData: All selected hints:', selectedHints);
-
-    // send game master the secret card regardless of phase
-    if (await this.isGameMaster(socket)) {
-      // Send secret card information to reconnecting game master
-      const secretCardId = await gameRoomService.getSecretCardId(this.code);
-      if (secretCardId) {
-        const secretCardName = this.getSecretCardName(secretCardId, deck);
-        socket.emit(WSEvents.SECRET_CARD, {
-          secretCardId: secretCardId,
-          secretCardName: secretCardName
-        });
-      }
     }
 
-    switch (phase) {
-      case GamePhase.WaitingForHint:
-        socket.emit(WSEvents.GAME_STATE, basePayload);
-        break;
+    getInGameState(gameMasterNickname: string, deck: Deck, gameMasterSocketId?: string | null) {
+        console.log('📊 Building getInGameState with:');
+        console.log('  - gameMasterNickname:', gameMasterNickname);
+        console.log('  - gameMasterSocketId exists:', !!this.gameMasterSocketId);
+        console.log('  - gameMasterSocketId:', this.gameMasterSocketId);
+        console.log('  - deck exists:', !!deck);
+        console.log('  - deck.id:', deck?.id);
 
-      case GamePhase.HintSelected:
-      case GamePhase.DiscussionTime:
-        socket.emit(WSEvents.GAME_STATE, {
-          ...basePayload,
-          selectedHint,
-        });
-        break;
+        // Transform cards from strings to objects with id and text
+        const transformedCards = deck.cards.map((cardText: string, index: number) => ({
+            id: index.toString(),
+            text: cardText,
+            voteCount: 0,
+            voters: null,
+            isDiscarded: false,
+        }));
 
-      case GamePhase.VotingTime:
-        const allVotes = await gameRoomService.getAllVotes(this.code);
-        const yourVotes = Array.isArray(allVotes[nickname]) ? allVotes[nickname] : [];
-        socket.emit(WSEvents.GAME_STATE, {
-          ...basePayload,
-          selectedHint,
-          votes: allVotes,
-          yourVotes,
-          // quorum: await gameRoomService.getQuorum(this.code),
-        });
-        break;
+        const state = {
+            roomState: RoomState.InGame, // Incluir el estado de la sala
+            gameMaster: {
+                nickname: gameMasterNickname, // TODO: change to obtain gameMasterNickname from redis? to handle reconnect?
+                socketId: gameMasterSocketId || this.gameMasterSocketId || null,
+                isAdmin: false,
+            },
+            deck: {
+                id: deck.id,
+                title: deck.title,
+                theme: deck.theme,
+                cards: transformedCards,
+                hints: deck.hints,
+            },
+        };
 
-      case GamePhase.RoundResults:
-        // Do we need something like this?
-        // const discardedThisRound = await gameRoomService.getLastRoundDiscards(this.code);
-        // socket.emit(WSEvents.GAME_STATE, {
-        //   ...basePayload,
-        //   discardedThisRound,
-        // });
-        socket.emit(WSEvents.GAME_STATE, basePayload);
-        break;
+        console.log('📊 Built state:', JSON.stringify(state, null, 2));
+        return state;
+    }
 
-      case GamePhase.GameEnded:
-        const secretCard = await gameRoomService.getSecretCardId(this.code);
+    async sendReconnectionData(socket: Socket, nickname: string) {
+        const status = await gameRoomService.getRoomState(this.code);
+
+        if (status === RoomState.Lobby) {
+            socket.emit(WSEvents.LOBBY_STATE, await this.getLobbyState());
+            return;
+        }
+        // In game
+        const phase = await gameRoomService.getRoomPhase(this.code);
+        const deckId = await gameRoomService.getDeckId(this.code);
+        if (deckId === null) {
+            return;
+        }
+        const deck = await DeckService.getDeck(deckId);
+        const discardedCards = await gameRoomService.getDiscardedCards(this.code);
+        const selectedHints = await gameRoomService.getHints(this.code);
+
+        // Transform cards from strings to objects with id and text
+        const transformedCards = deck.cards.map((cardText: string, index: number) => ({
+            id: index.toString(),
+            text: cardText,
+            voteCount: 0,
+            voters: null,
+            isDiscarded: discardedCards.includes(index.toString()),
+        }));
+
+        // Calculate current round based on hints count
+        const currentHints = await gameRoomService.getHintsCount(this.code);
+        const currentRound = (currentHints || 0) + 1;
+
+        // Get current game master information
+        const gameMasterNickname = await gameRoomService.getCurrentGameMaster(this.code);
+
+        const basePayload = {
+            phase,
+            roomState: RoomState.InGame, // Add roomState to indicate we're in game
+            round: currentRound, // Add current round
+            deck: {
+                ...deck,
+                cards: transformedCards,
+            },
+            discardedCards,
+            selectedHints,
+            gameMaster: gameMasterNickname
+                ? {
+                      nickname: gameMasterNickname,
+                      socketId: await this.getGameMasterSocketId(gameMasterNickname),
+                      isAdmin: false,
+                  }
+                : null,
+            nickname: nickname,
+        };
+
+        console.log(
+            '🔄 sendReconnectionData: Sending GAME_STATE with roomState:',
+            RoomState.InGame
+        );
+        console.log('🔄 sendReconnectionData: Base payload:', basePayload);
+
+        // Get the current hint (last selected hint)
+        const selectedHint =
+            selectedHints.length > 0 ? selectedHints[selectedHints.length - 1] : null;
+        console.log('🔄 sendReconnectionData: Current hint:', selectedHint);
+        console.log('🔄 sendReconnectionData: All selected hints:', selectedHints);
+
+        // send game master the secret card regardless of phase
+        if (await this.isGameMaster(socket)) {
+            // Send secret card information to reconnecting game master
+            const secretCardId = await gameRoomService.getSecretCardId(this.code);
+            if (secretCardId) {
+                const secretCardName = this.getSecretCardName(secretCardId, deck);
+                socket.emit(WSEvents.SECRET_CARD, {
+                    secretCardId: secretCardId,
+                    secretCardName: secretCardName,
+                });
+            }
+        }
+
+        switch (phase) {
+            case GamePhase.WaitingForHint:
+                socket.emit(WSEvents.GAME_STATE, basePayload);
+                break;
+
+            case GamePhase.HintSelected:
+            case GamePhase.DiscussionTime:
+                socket.emit(WSEvents.GAME_STATE, {
+                    ...basePayload,
+                    selectedHint,
+                });
+                break;
+
+            case GamePhase.VotingTime: {
+                const allVotes = await gameRoomService.getAllVotes(this.code);
+                const yourVotes = Array.isArray(allVotes[nickname]) ? allVotes[nickname] : [];
+                socket.emit(WSEvents.GAME_STATE, {
+                    ...basePayload,
+                    selectedHint,
+                    votes: allVotes,
+                    yourVotes,
+                    // quorum: await gameRoomService.getQuorum(this.code),
+                });
+                break;
+            }
+
+            case GamePhase.RoundResults:
+                // Do we need something like this?
+                // const discardedThisRound = await gameRoomService.getLastRoundDiscards(this.code);
+                // socket.emit(WSEvents.GAME_STATE, {
+                //   ...basePayload,
+                //   discardedThisRound,
+                // });
+                socket.emit(WSEvents.GAME_STATE, basePayload);
+                break;
+
+            case GamePhase.GameEnded: {
+                const secretCard = await gameRoomService.getSecretCardId(this.code);
+                if (!secretCard) {
+                    // TODO change something idk
+                    return;
+                }
+                const isVictory = this.isVictory(discardedCards, secretCard);
+                const result = {
+                    result: isVictory ? 'win' : 'loss',
+                    secretCardId: secretCard,
+                };
+
+                socket.emit(WSEvents.GAME_ENDED, {
+                    ...basePayload,
+                    result,
+                });
+                break;
+            }
+        }
+    }
+
+    async isEmpty() {
+        const sockets = await this.io.in(this.code).fetchSockets();
+        return sockets.length === 0;
+    }
+
+    async startGame() {
+        console.log('🎮 Starting game for room:', this.code);
+
+        // Set game as started (so no new players can join)
+        await gameRoomService.setRoomState(this.code, RoomState.InGame);
+        await gameRoomService.initializeGameFlow(this.code); // Sets phase to waiting for hint and initialized fields
+
+        // Generate secret card id
+        const secretCardId = await gameRoomService.generateSecretCardId(this.code);
+        console.log('🎯 Generated secret card ID:', secretCardId);
+
+        // Select game master
+        const gameMasterUsername = await gameRoomService.selectGameMaster(this.code);
+        console.log('👑 Selected game master:', gameMasterUsername);
+        if (!gameMasterUsername) {
+            // TODO: Que pingo hacemos aca
+            console.error('❌ No game master found');
+            return;
+        }
+
+        // Get game master socket id BEFORE broadcasting (cross-instance)
+        const gameMasterSocketId = await this.getGameMasterSocketId(gameMasterUsername);
+        this.gameMasterSocketId = gameMasterSocketId || null;
+        console.log(
+            '🔌 Game master socket found:',
+            !!gameMasterSocketId,
+            'Socket ID:',
+            gameMasterSocketId
+        );
+
+        // Get deck cards and hints
+        const deckId = await gameRoomService.getDeckId(this.code);
+        console.log('🃏 Deck ID retrieved:', deckId);
+        if (!deckId) {
+            console.error('❌ No deck ID found for room');
+            return;
+        }
+        const deck = await DeckService.getDeck(deckId);
+        console.log('📚 Deck retrieved:', !!deck, 'Title:', deck?.title);
+
+        // Send game data to all players
+        const gameStartedData = this.getInGameState(gameMasterUsername, deck, gameMasterSocketId);
+        console.log(
+            '🚀 Broadcasting GAME_STARTED with data:',
+            JSON.stringify(gameStartedData, null, 2)
+        );
+        this.broadcast(WSEvents.GAME_STARTED, gameStartedData);
+
+        // Send secret card to game master
+        console.log('🃏 Sending SECRET_CARD to game master:', gameMasterSocketId);
+        console.log('🃏 Game master socket exists:', !!gameMasterSocketId);
+        console.log('🃏 Secret card ID being sent:', secretCardId);
+        if (gameMasterSocketId) {
+            console.log('🃏 About to emit SECRET_CARD event');
+            const secretCardName = this.getSecretCardName(secretCardId, deck);
+            this.io.to(gameMasterSocketId).emit(WSEvents.SECRET_CARD, {
+                secretCardId: secretCardId,
+                secretCardName: secretCardName,
+            });
+            console.log('🃏 SECRET_CARD event emitted successfully');
+        } else {
+            console.log('🃏 ERROR: No game master socket found!');
+        }
+    }
+
+    private getSecretCardName(secretCardId: string, deck: Deck): string {
+        if (!secretCardId || !deck?.cards) {
+            return secretCardId;
+        }
+
+        const cardIndex = parseInt(secretCardId);
+
+        if (cardIndex >= 0 && cardIndex < deck.cards.length) {
+            const cardName = deck.cards[cardIndex];
+            console.log(`Found card: ${cardName}`);
+            return cardName;
+        }
+
+        console.log(`Card index out of bounds, returning raw ID: ${secretCardId}`);
+        return secretCardId; // fallback to showing the raw ID
+    }
+
+    async getGameMasterSocketId(gameMasterNickname: string): Promise<string | null> {
+        const sockets = await this.io.in(this.code).fetchSockets();
+        for (const socket of sockets) {
+            const sessionId = socket.data.sessionId;
+            if (!sessionId) {
+                continue;
+            }
+            const session = await gameRoomService.getSession(sessionId);
+            if (session?.nickname === gameMasterNickname) {
+                return socket.id;
+            }
+        }
+        return null;
+    }
+
+    async startDiscussionPhase() {
+        console.log('🕐 Starting discussion phase with timer...');
+        // set phase to discussion
+        await gameRoomService.setRoomPhase(this.code, GamePhase.DiscussionTime);
+
+        // Start countdown timer
+        let timeLeft = 30;
+        console.log('🕐 Broadcasting initial DISCUSSION_TIME:', timeLeft);
+        this.broadcast(WSEvents.DISCUSSION_TIME, { timeLeft });
+
+        this.timerInterval = setInterval(() => {
+            timeLeft--;
+            console.log('🕐 Broadcasting DISCUSSION_TIME update:', timeLeft);
+            this.broadcast(WSEvents.DISCUSSION_TIME, { timeLeft });
+
+            if (timeLeft <= 0) {
+                console.log('🕐 Discussion timer finished, starting voting phase');
+                this.clearTimerInterval();
+                this.startVotingPhase();
+            }
+        }, 1000);
+    }
+
+    async startVotingPhase() {
+        console.log('🕐 Starting voting phase with timer...');
+        // Clear all votes
+        await gameRoomService.clearVotes(this.code);
+
+        // set phase to voting
+        await gameRoomService.setRoomPhase(this.code, GamePhase.VotingTime);
+
+        // Start countdown timer
+        let timeLeft = 30;
+        console.log('🕐 Broadcasting initial VOTING_TIME:', timeLeft);
+        this.broadcast(WSEvents.VOTING_TIME, { timeLeft });
+
+        this.timerInterval = setInterval(async () => {
+            timeLeft--;
+            console.log('🕐 Broadcasting VOTING_TIME update:', timeLeft);
+
+            // Only send the timer update, not the full game state
+            this.broadcast(WSEvents.VOTING_TIME, { timeLeft });
+
+            if (timeLeft <= 0) {
+                console.log('🕐 Voting timer finished, ending voting phase');
+                this.clearTimerInterval();
+                this.endVotingPhase();
+            }
+        }, 1000);
+    }
+
+    private clearTimerInterval() {
+        if (this.timerInterval) {
+            clearInterval(this.timerInterval);
+            this.timerInterval = null;
+        }
+    }
+
+    async endVotingPhase() {
+        this.clearTimerInterval();
+
+        // set phase to round results
+        await gameRoomService.setRoomPhase(this.code, GamePhase.RoundResults);
+        this.broadcast(WSEvents.VOTING_ENDED, {});
+
+        // get all votes
+        const votesMap = await gameRoomService.getAllVotes(this.code);
+
+        // TODO: check that votes are from current players or assume they are?
+        const players = await gameRoomService.getGameRoomPlayers(this.code);
+        const votingUserCount = players.length - 1; // Game master doesn't vote
+
+        // Tally votes
+        const voteCounts: Record<string, number> = {};
+
+        for (const cardIds of Object.values(votesMap)) {
+            for (const cardId of cardIds) {
+                voteCounts[cardId] = (voteCounts[cardId] || 0) + 1;
+            }
+        }
+
+        const quorum = Math.floor(votingUserCount / 2) + 1;
+
+        const discardedThisRound: string[] = [];
+
+        for (const [cardId, count] of Object.entries(voteCounts)) {
+            if (count >= quorum) {
+                discardedThisRound.push(cardId);
+            }
+        }
+
+        if (discardedThisRound.length > 0) {
+            await gameRoomService.addDiscardedCards(this.code, discardedThisRound);
+        }
+
+        // Increase round idx in redis
+        await gameRoomService.increaseHintIndex(this.code);
+
+        // Broadcast results
+        const results = {
+            discarded: discardedThisRound,
+            totalVotes: voteCounts,
+            quorum,
+        };
+
+        this.broadcast(WSEvents.DISCARDED_CARDS, results);
+
+        // Check game end conditions
+        const gameEnded = await this.checkGameEndConditions();
+
+        if (!gameEnded) {
+            // If game didn't end, proceed to next round after delay
+            setTimeout(() => {
+                this.startNextRound();
+            }, 5000);
+        }
+    }
+
+    private async checkGameEndConditions(): Promise<boolean> {
+        const [discardedCards, secretCard, deckId] = await Promise.all([
+            gameRoomService.getDiscardedCards(this.code),
+            gameRoomService.getSecretCardId(this.code),
+            gameRoomService.getDeckId(this.code),
+        ]);
+
         if (!secretCard) {
-          // TODO change something idk
-          return;
+            console.error('❌ No secret card found, this should not happen');
+            return false;
         }
+
+        // Get deck information
+        let deck = null;
+        if (deckId) {
+            const rawDeck = await DeckService.getDeck(deckId);
+            if (rawDeck) {
+                // Transform cards from strings to objects with id and text
+                const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
+                    id: index.toString(),
+                    text: cardText,
+                    voteCount: 0,
+                    voters: null,
+                    isDiscarded: discardedCards.includes(index.toString()),
+                }));
+
+                deck = {
+                    ...rawDeck,
+                    cards: transformedCards,
+                };
+            }
+        }
+
+        // Check if secret card was discarded (loss)
+        if (discardedCards.includes(secretCard)) {
+            await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
+            console.log('🎯 Broadcasting GAME_ENDED (LOSS - secret discarded):', {
+                result: 'loss',
+                secretCardId: secretCard,
+                deck: deck
+                    ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length }
+                    : null,
+                discardedCards,
+            });
+            this.broadcast(WSEvents.GAME_ENDED, {
+                result: 'loss',
+                secretCardId: secretCard,
+                deck,
+                discardedCards,
+            });
+            return true;
+        }
+
+        // Check if only one card remains (win) y no fue descartada la secreta
+        else if (
+            discardedCards.length === TOTAL_CARD_AMOUNT - 1 &&
+            !discardedCards.includes(secretCard)
+        ) {
+            await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
+            console.log('🎯 Broadcasting GAME_ENDED (WIN):', {
+                result: 'win',
+                secretCardId: secretCard,
+                deck: deck
+                    ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length }
+                    : null,
+                discardedCards,
+            });
+            this.broadcast(WSEvents.GAME_ENDED, {
+                result: 'win',
+                secretCardId: secretCard,
+                deck,
+                discardedCards,
+            });
+            return true;
+        }
+
+        // quedo mas de una carta - continuar juego
+        else {
+            console.log('🎯 Game continues - more than one card left:', {
+                secretCardId: secretCard,
+                discardedCardsCount: discardedCards.length,
+                remainingCards: TOTAL_CARD_AMOUNT - discardedCards.length,
+            });
+            return false; // Juego continúa
+        }
+    }
+
+    async startNextRound() {
+        const currentHints = await gameRoomService.getHintsCount(this.code);
+
+        if (!currentHints) {
+            console.error('❌ No hints count found, this should not happen');
+            return;
+        }
+
+        if (currentHints >= 5) {
+            // Game ended after 5 rounds, check final victory condition
+            // TODO: I think it is a loss, only case it could reach here is if there is more than 1 card left
+            await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
+            this.checkVictory();
+        } else {
+            await gameRoomService.setRoomPhase(this.code, GamePhase.WaitingForHint);
+            this.broadcast(WSEvents.NEXT_ROUND_STARTED, { round: currentHints + 1 });
+        }
+    }
+
+    async checkVictory() {
+        const [discardedCards, secretCard, deckId] = await Promise.all([
+            gameRoomService.getDiscardedCards(this.code),
+            gameRoomService.getSecretCardId(this.code),
+            gameRoomService.getDeckId(this.code),
+        ]);
+
+        if (!secretCard) {
+            console.error('❌ No secret card found in checkVictory, this should not happen');
+            return;
+        }
+
+        // Get deck information
+        let deck = null;
+        if (deckId) {
+            const rawDeck = await DeckService.getDeck(deckId);
+            if (rawDeck) {
+                // Transform cards from strings to objects with id and text
+                const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
+                    id: index.toString(),
+                    text: cardText,
+                    voteCount: 0,
+                    voters: null,
+                    isDiscarded: discardedCards.includes(index.toString()),
+                }));
+
+                deck = {
+                    ...rawDeck,
+                    cards: transformedCards,
+                };
+            }
+        }
+
         const isVictory = this.isVictory(discardedCards, secretCard);
-        const result = {
-          result: isVictory ? 'win' : 'loss',
-          secretCardId: secretCard,
-        };
+        const result = isVictory ? 'win' : 'loss';
 
-        socket.emit(WSEvents.GAME_ENDED, {
-          ...basePayload,
-          result
+        console.log('🎯 Broadcasting GAME_ENDED (checkVictory):', {
+            result,
+            secretCardId: secretCard,
+            deck: deck ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length } : null,
+            discardedCards,
         });
-        break;
-    }
-  }
-
-  async isEmpty() {
-    const sockets = await this.io.in(this.code).fetchSockets();
-    return sockets.length === 0;
-  }
-
-  async startGame() {
-    console.log('🎮 Starting game for room:', this.code);
-    
-    // Set game as started (so no new players can join)
-    await gameRoomService.setRoomState(this.code, RoomState.InGame);
-    await gameRoomService.initializeGameFlow(this.code);  // Sets phase to waiting for hint and initialized fields
-
-    // Generate secret card id
-    const secretCardId = await gameRoomService.generateSecretCardId(this.code);
-    console.log('🎯 Generated secret card ID:', secretCardId);
-
-    // Select game master
-    const gameMasterUsername = await gameRoomService.selectGameMaster(this.code);
-    console.log('👑 Selected game master:', gameMasterUsername);
-    if (!gameMasterUsername) {
-      // TODO: Que pingo hacemos aca
-      console.error('❌ No game master found');
-      return;
-    }
-    
-    // Get game master socket id BEFORE broadcasting (cross-instance)
-    const gameMasterSocketId = await this.getGameMasterSocketId(gameMasterUsername);
-    this.gameMasterSocketId = gameMasterSocketId || null;
-    console.log('🔌 Game master socket found:', !!gameMasterSocketId, 'Socket ID:', gameMasterSocketId);
-
-    // Get deck cards and hints
-    const deckId = await gameRoomService.getDeckId(this.code);
-    console.log('🃏 Deck ID retrieved:', deckId);
-    if (!deckId){
-      console.error('❌ No deck ID found for room');
-      return;
-    }
-    const deck = await DeckService.getDeck(deckId)
-    console.log('📚 Deck retrieved:', !!deck, 'Title:', deck?.title);
-
-    // Send game data to all players
-    const gameStartedData = this.getInGameState(gameMasterUsername, deck, gameMasterSocketId);
-    console.log('🚀 Broadcasting GAME_STARTED with data:', JSON.stringify(gameStartedData, null, 2));
-    this.broadcast( WSEvents.GAME_STARTED, gameStartedData);
-
-    // Send secret card to game master
-    console.log('🃏 Sending SECRET_CARD to game master:', gameMasterSocketId);
-    console.log('🃏 Game master socket exists:', !!gameMasterSocketId);
-    console.log('🃏 Secret card ID being sent:', secretCardId);
-    if (gameMasterSocketId) {
-      console.log('🃏 About to emit SECRET_CARD event');
-      const secretCardName = this.getSecretCardName(secretCardId, deck);
-      this.io.to(gameMasterSocketId).emit(WSEvents.SECRET_CARD, {
-        secretCardId: secretCardId,
-        secretCardName: secretCardName
-      });
-      console.log('🃏 SECRET_CARD event emitted successfully');
-    } else {
-      console.log('🃏 ERROR: No game master socket found!');
-    }
-  }
-
-  private getSecretCardName(secretCardId: string, deck: Deck): string {
-    if (!secretCardId || !deck?.cards) return secretCardId;
-  
-
-    const cardIndex = parseInt(secretCardId);
- 
-    if (cardIndex >= 0 && cardIndex < deck.cards.length) {
-      const cardName = deck.cards[cardIndex];
-      console.log(`Found card: ${cardName}`);
-      return cardName;
-    }
-    
-    console.log(`Card index out of bounds, returning raw ID: ${secretCardId}`);
-    return secretCardId; // fallback to showing the raw ID
-  }
-
-  async getGameMasterSocketId(gameMasterNickname: string): Promise<string | null> {
-    const sockets = await this.io.in(this.code).fetchSockets();
-    for (const socket of sockets) {
-      const sessionId = socket.data.sessionId;
-      if (!sessionId) continue;
-      const session = await gameRoomService.getSession(sessionId);
-      if (session?.nickname === gameMasterNickname) {
-        return socket.id;
-      }
-    }
-    return null;
-  }
-
-  async startDiscussionPhase() {
-    console.log('🕐 Starting discussion phase with timer...');
-    // set phase to discussion
-    await gameRoomService.setRoomPhase(this.code, GamePhase.DiscussionTime);
-    
-    // Start countdown timer
-    let timeLeft = 30;
-    console.log('🕐 Broadcasting initial DISCUSSION_TIME:', timeLeft);
-    this.broadcast(WSEvents.DISCUSSION_TIME, {timeLeft});
-
-    this.timerInterval = setInterval(() => {
-      timeLeft--;
-      console.log('🕐 Broadcasting DISCUSSION_TIME update:', timeLeft);
-      this.broadcast(WSEvents.DISCUSSION_TIME, {timeLeft});
-      
-      if (timeLeft <= 0) {
-        console.log('🕐 Discussion timer finished, starting voting phase');
-        this.clearTimerInterval();
-        this.startVotingPhase();
-      }
-    }, 1000);
-  }
-
-
-  async startVotingPhase() {
-    console.log('🕐 Starting voting phase with timer...');
-    // Clear all votes
-    await gameRoomService.clearVotes(this.code)
-
-    // set phase to voting
-    await gameRoomService.setRoomPhase(this.code, GamePhase.VotingTime)
-    
-    // Start countdown timer
-    let timeLeft = 30;
-    console.log('🕐 Broadcasting initial VOTING_TIME:', timeLeft);
-    this.broadcast(WSEvents.VOTING_TIME, {timeLeft});
-
-    this.timerInterval = setInterval(async () => {
-      timeLeft--;
-      console.log('🕐 Broadcasting VOTING_TIME update:', timeLeft);
-      
-      // Only send the timer update, not the full game state
-      this.broadcast(WSEvents.VOTING_TIME, {timeLeft});
-      
-      if (timeLeft <= 0) {
-        console.log('🕐 Voting timer finished, ending voting phase');
-        this.clearTimerInterval();
-        this.endVotingPhase();
-      }
-    }, 1000);
-  }
-
-  private clearTimerInterval() {
-    if (this.timerInterval) {
-      clearInterval(this.timerInterval);
-      this.timerInterval = null;
-    }
-  }
-
-  async endVotingPhase() {
-    this.clearTimerInterval();
-    
-    // set phase to round results
-    await gameRoomService.setRoomPhase(this.code, GamePhase.RoundResults);
-    this.broadcast(WSEvents.VOTING_ENDED, {})
-
-    // get all votes
-    const votesMap = await gameRoomService.getAllVotes(this.code);
-
-    // TODO: check that votes are from current players or assume they are?
-    const players = await gameRoomService.getGameRoomPlayers(this.code)
-    const votingUserCount = players.length - 1; // Game master doesn't vote
-
-    // Tally votes
-    const voteCounts: Record<string, number> = {}
-
-    for (const cardIds of Object.values(votesMap)) {
-      for (const cardId of cardIds) {
-        voteCounts[cardId] = (voteCounts[cardId] || 0) + 1;
-      }
+        this.broadcast(WSEvents.GAME_ENDED, {
+            result,
+            secretCardId: secretCard,
+            deck,
+            discardedCards,
+        });
     }
 
-    const quorum = Math.floor(votingUserCount / 2) + 1;
-
-    const discardedThisRound: string[] = [];
-
-    for (const [cardId, count] of Object.entries(voteCounts)) {
-        if (count >= quorum) {
-          discardedThisRound.push(cardId);
+    isVictory(discardedCards: string[], secretCard: string): boolean {
+        if (discardedCards.includes(secretCard)) {
+            // Loss
+            return false;
+        } else if (discardedCards.length === TOTAL_CARD_AMOUNT - 1) {
+            // Win
+            return true;
         }
+        // More than one card left, loss
+        return false;
     }
 
-    if (discardedThisRound.length > 0 ){
-      await gameRoomService.addDiscardedCards(this.code, discardedThisRound);
+    async startNewGame() {
+        this.gameMasterSocketId = null;
+        this.clearTimerInterval();
+
+        this.broadcast(WSEvents.NEW_GAME_STARTED, {});
+        this.broadcast(WSEvents.LOBBY_STATE, await this.getLobbyState());
     }
-
-    // Increase round idx in redis
-    await gameRoomService.increaseHintIndex(this.code);
-
-    // Broadcast results
-    const results = {
-        discarded: discardedThisRound,
-        totalVotes: voteCounts,
-        quorum,
-    };
-
-    this.broadcast(WSEvents.DISCARDED_CARDS, results);
-
-    // Check game end conditions
-    const gameEnded = await this.checkGameEndConditions();
-    
-    if (!gameEnded) {
-      // If game didn't end, proceed to next round after delay
-      setTimeout(() => {
-        this.startNextRound();
-      }, 5000);
-    }
-  }
-
-  private async checkGameEndConditions(): Promise<boolean> {
-    const [discardedCards, secretCard, deckId] = await Promise.all([
-      gameRoomService.getDiscardedCards(this.code),
-      gameRoomService.getSecretCardId(this.code),
-      gameRoomService.getDeckId(this.code)
-    ]);
-
-    if (!secretCard) {
-      console.error('❌ No secret card found, this should not happen');
-      return false;
-    }
-
-    // Get deck information
-    let deck = null;
-    if (deckId) {
-      const rawDeck = await DeckService.getDeck(deckId);
-      if (rawDeck) {
-        // Transform cards from strings to objects with id and text
-        const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
-          id: index.toString(),
-          text: cardText,
-          voteCount: 0,
-          voters: null,
-          isDiscarded: discardedCards.includes(index.toString()),
-        }));
-        
-        deck = {
-          ...rawDeck,
-          cards: transformedCards,
-        };
-      }
-    }
-
-    // Check if secret card was discarded (loss)
-    if (discardedCards.includes(secretCard)) {
-      await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
-      console.log('🎯 Broadcasting GAME_ENDED (LOSS - secret discarded):', { 
-        result: 'loss', 
-        secretCardId: secretCard,
-        deck: deck ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length } : null,
-        discardedCards
-      });
-      this.broadcast(WSEvents.GAME_ENDED, { 
-        result: 'loss', 
-        secretCardId: secretCard,
-        deck,
-        discardedCards
-      });
-      return true;
-    }
-
-    // Check if only one card remains (win) y no fue descartada la secreta
-    else if (discardedCards.length === TOTAL_CARD_AMOUNT - 1 && !discardedCards.includes(secretCard)) {
-      await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
-      console.log('🎯 Broadcasting GAME_ENDED (WIN):', { 
-        result: 'win', 
-        secretCardId: secretCard,
-        deck: deck ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length } : null,
-        discardedCards
-      });
-      this.broadcast(WSEvents.GAME_ENDED, { 
-        result: 'win', 
-        secretCardId: secretCard,
-        deck,
-        discardedCards
-      });
-      return true;
-    }
-
-    // quedo mas de una carta - continuar juego
-    else {
-      console.log('🎯 Game continues - more than one card left:', { 
-        secretCardId: secretCard,
-        discardedCardsCount: discardedCards.length,
-        remainingCards: TOTAL_CARD_AMOUNT - discardedCards.length
-      });
-      return false; // Juego continúa
-    }
-  }
-
-  async startNextRound(){
-    const currentHints = await gameRoomService.getHintsCount(this.code);
-
-    if (!currentHints){
-      console.error('❌ No hints count found, this should not happen');
-      return;
-    }
-
-    if (currentHints >= 5) {
-      // Game ended after 5 rounds, check final victory condition
-      // TODO: I think it is a loss, only case it could reach here is if there is more than 1 card left
-      await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
-      this.checkVictory();
-    } else {
-      await gameRoomService.setRoomPhase(this.code, GamePhase.WaitingForHint);
-      this.broadcast(WSEvents.NEXT_ROUND_STARTED, { round: currentHints + 1});
-    }
-  }
-
-  async checkVictory() {
-    const [discardedCards, secretCard, deckId] = await Promise.all([
-      gameRoomService.getDiscardedCards(this.code),
-      gameRoomService.getSecretCardId(this.code),
-      gameRoomService.getDeckId(this.code)
-    ]);
-
-    if (!secretCard){
-      console.error('❌ No secret card found in checkVictory, this should not happen');
-      return;
-    }
-
-    // Get deck information
-    let deck = null;
-    if (deckId) {
-      const rawDeck = await DeckService.getDeck(deckId);
-      if (rawDeck) {
-        // Transform cards from strings to objects with id and text
-        const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
-          id: index.toString(),
-          text: cardText,
-          voteCount: 0,
-          voters: null,
-          isDiscarded: discardedCards.includes(index.toString()),
-        }));
-        
-        deck = {
-          ...rawDeck,
-          cards: transformedCards,
-        };
-      }
-    }
-
-    const isVictory = this.isVictory(discardedCards, secretCard);
-    const result = isVictory ? 'win' : 'loss';
-
-    console.log('🎯 Broadcasting GAME_ENDED (checkVictory):', { 
-      result, 
-      secretCardId: secretCard,
-      deck: deck ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length } : null,
-      discardedCards
-    });
-    this.broadcast(WSEvents.GAME_ENDED, { 
-      result, 
-      secretCardId: secretCard,
-      deck,
-      discardedCards
-    });
-  }
-
-  isVictory(discardedCards: string[], secretCard: string): boolean {
-    if (discardedCards.includes(secretCard)) {
-      // Loss
-      return false;
-    } else if (discardedCards.length === TOTAL_CARD_AMOUNT - 1) {
-      // Win
-      return true;
-    }
-    // More than one card left, loss
-    return false
-  }
-
-  async startNewGame(){
-    this.gameMasterSocketId = null;
-    this.clearTimerInterval();
-
-    this.broadcast(WSEvents.NEW_GAME_STARTED, {});
-    this.broadcast(WSEvents.LOBBY_STATE, await this.getLobbyState())
-  }
 }

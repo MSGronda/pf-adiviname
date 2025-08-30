@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { UserService, type UserProfile } from "../../services/user_service";
-import styles from "./user.module.css";
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { UserService, type UserProfile } from '../../services/user_service';
+import styles from './user.module.css';
 
 const User: React.FC = () => {
     const navigate = useNavigate();
@@ -10,11 +10,11 @@ const User: React.FC = () => {
 
     useEffect(() => {
         // Set page title
-        document.title = "Mi perfil - Adiviname";
-        
+        document.title = 'Mi perfil - Adiviname';
+
         // Check if user is authenticated
         if (!UserService.isAuthenticated()) {
-            navigate("/login");
+            navigate('/login');
             return;
         }
 
@@ -27,11 +27,11 @@ const User: React.FC = () => {
     const handleLogout = async () => {
         try {
             await UserService.logout();
-            navigate("/");
+            navigate('/');
         } catch (error) {
-            console.error("Logout failed:", error);
+            console.error('Logout failed:', error);
             // Still navigate to home even if logout fails
-            navigate("/");
+            navigate('/');
         }
     };
 
@@ -54,7 +54,7 @@ const User: React.FC = () => {
             <div className={styles.container}>
                 <div className={styles.form}>
                     <p>Error cargando información del usuario</p>
-                    <button className={styles.button} onClick={() => navigate("/login")}>
+                    <button className={styles.button} onClick={() => navigate('/login')}>
                         Volver a iniciar sesión
                     </button>
                 </div>
@@ -65,42 +65,32 @@ const User: React.FC = () => {
     return (
         <div className={styles.container}>
             <h1 className={styles.title}>Mi Perfil</h1>
-            
+
             <div className={styles.form}>
-                <button 
-                    className={styles.backButton}
-                    onClick={handleBack}
-                >
+                <button className={styles.backButton} onClick={handleBack}>
                     ← Volver
                 </button>
-                
+
                 <div className={styles.profileSection}>
                     <div className={styles.avatarContainer}>
-                        <img 
-                            src={userProfile.photourl} 
-                            alt="Avatar" 
-                            className={styles.avatar}
-                        />
+                        <img src={userProfile.photourl} alt="Avatar" className={styles.avatar} />
                     </div>
-                    
+
                     <div className={styles.userInfo}>
                         <div className={styles.infoItem}>
                             <label className={styles.label}>Nombre:</label>
                             <span className={styles.value}>{userProfile.username}</span>
                         </div>
-                        
+
                         <div className={styles.infoItem}>
                             <label className={styles.label}>Email:</label>
                             <span className={styles.value}>{userProfile.email}</span>
                         </div>
                     </div>
                 </div>
-                
+
                 <div className={styles.actionButtons}>
-                    <button 
-                        className={styles.logoutButton}
-                        onClick={handleLogout}
-                    >
+                    <button className={styles.logoutButton} onClick={handleLogout}>
                         Cerrar Sesión
                     </button>
                 </div>
@@ -109,4 +99,4 @@ const User: React.FC = () => {
     );
 };
 
-export default User; 
+export default User;

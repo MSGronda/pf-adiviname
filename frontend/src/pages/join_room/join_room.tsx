@@ -16,7 +16,7 @@ const JoinRoom: React.FC = () => {
 
     useEffect(() => {
         // Set page title
-        document.title = "Unirse a sala - Adiviname";
+        document.title = 'Unirse a sala - Adiviname';
     }, []);
 
     const handleValidationSubmit = async (e: React.FormEvent) => {
@@ -27,7 +27,6 @@ const JoinRoom: React.FC = () => {
         }
 
         try {
-
             const response = await GameRoomService.getRoom(gameCode);
 
             setIsAnimating(true);
@@ -56,19 +55,19 @@ const JoinRoom: React.FC = () => {
         }
 
         try {
-            const response = await GameRoomService.joinRoom(gameCode, nickname)
-            console.log(response)
+            const response = await GameRoomService.joinRoom(gameCode, nickname);
+            console.log(response);
             // Se guarda en session storage el token para conectarse a ws
-            sessionStorage.setItem('JoinToken', response.token)
+            sessionStorage.setItem('JoinToken', response.token);
             const decoded = decodeJoinToken(response.token);
             if (decoded) {
                 sessionStorage.setItem('SessionId', decoded.sessionId);
             }
 
-            navigate(`/game/${gameCode}`)
+            navigate(`/game/${gameCode}`);
         } catch (error: any) {
             const { error_message, error_description, status } = parseBackendError(error);
-            console.log(error)
+            console.log(error);
             switch (error_message) {
                 case 'nickname conflict':
                     setError('Ese apodo ya está en uso en esta sala');
@@ -80,7 +79,7 @@ const JoinRoom: React.FC = () => {
                     setError(error_description || 'Error desconocido');
             }
         }
-    }
+    };
 
     const handleBack = () => {
         if (roomValidated) {
@@ -99,18 +98,14 @@ const JoinRoom: React.FC = () => {
                 className={`${styles.form} ${roomValidated ? styles.hiddenOut : styles.visible}`}
                 style={{ display: roomValidated ? 'none' : 'flex' }}
             >
-                <button
-                    type="button"
-                    className={styles.backButton}
-                    onClick={handleBack}
-                >
+                <button type="button" className={styles.backButton} onClick={handleBack}>
                     ← Volver
                 </button>
 
                 <input
                     type="text"
                     value={gameCode}
-                    onChange={(e) => {
+                    onChange={e => {
                         setGameCode(e.target.value.toUpperCase());
                         setError('');
                     }}
@@ -128,18 +123,14 @@ const JoinRoom: React.FC = () => {
                 className={`${styles.form} ${roomValidated ? styles.visible : styles.hiddenIn}`}
                 style={{ display: !roomValidated ? 'none' : 'flex' }}
             >
-                <button
-                    type="button"
-                    className={styles.backButton}
-                    onClick={handleBack}
-                >
+                <button type="button" className={styles.backButton} onClick={handleBack}>
                     ← Volver
                 </button>
 
                 <input
                     type="text"
                     value={nickname}
-                    onChange={(e) => {
+                    onChange={e => {
                         setNickname(e.target.value);
                         setError('');
                     }}

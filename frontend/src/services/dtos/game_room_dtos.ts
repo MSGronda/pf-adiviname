@@ -1,7 +1,6 @@
-
 export enum GameRoomUserType {
     ADMIN = 1,
-    PLAYER = 2
+    PLAYER = 2,
 }
 
 export interface GameRoomPlayerDTO {
@@ -15,7 +14,7 @@ export interface GameRoomMetaInfoDTO {
 
 export interface GameRoomDTO {
     metaInfo: GameRoomMetaInfoDTO;
-    players: GameRoomPlayerDTO[]
+    players: GameRoomPlayerDTO[];
 }
 
 export interface GameRoomJoinDTO {

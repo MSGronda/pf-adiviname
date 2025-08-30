@@ -1,15 +1,15 @@
-import cookieParser from "cookie-parser";
-import cors from "cors";
-import express, { NextFunction, Request, Response } from "express";
-import session from "express-session";
-import { StatusCodes } from "http-status-codes";
-import { PassportConfig } from "./auth/passport_config";
-import { gameRoomController } from "./controllers/game_room_controller";
-import { googleAuthController } from "./controllers/google_auth_controller";
-import Environment from "./environment/environment";
-import ExceptionHandlerMiddleware from "./middlewares/exception_handler_middleware";
-import { DeckPersistence } from "./persistence/deck_persistence";
-import { deckController } from "./controllers/deck_controller";
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { NextFunction, Request, Response } from 'express';
+import session from 'express-session';
+import { StatusCodes } from 'http-status-codes';
+import { PassportConfig } from './auth/passport_config';
+import { gameRoomController } from './controllers/game_room_controller';
+import { googleAuthController } from './controllers/google_auth_controller';
+import Environment from './environment/environment';
+import ExceptionHandlerMiddleware from './middlewares/exception_handler_middleware';
+import { DeckPersistence } from './persistence/deck_persistence';
+import { deckController } from './controllers/deck_controller';
 
 class App {
     private readonly app: express.Express;
@@ -19,7 +19,7 @@ class App {
         this.setConfig();
         this.setRoutes();
 
-        DeckPersistence.generateTestDecks();    // TODO: REMOVE THIS EVENTUALLY
+        DeckPersistence.generateTestDecks(); // TODO: REMOVE THIS EVENTUALLY
     }
 
     public getApp() {
@@ -33,21 +33,26 @@ class App {
 
         this.app.use(cookieParser());
 
-        this.app.use(cors({
-            origin: Environment.clientUrl,
-            credentials: true
-        }));
+        this.app.use(
+            cors({
+                origin: Environment.clientUrl,
+                credentials: true,
+            })
+        );
 
-        this.app.use(session({                               // Manejo de session
-            secret: Environment.jwtSecret,
-            resave: false,
-            saveUninitialized: false,
-            cookie: {
-                secure: Environment.https,
-                httpOnly: true,
-                maxAge: 24 * 60 * 60 * 1000 // Cookies duran 24 hs
-            }
-        }));
+        this.app.use(
+            session({
+                // Manejo de session
+                secret: Environment.jwtSecret,
+                resave: false,
+                saveUninitialized: false,
+                cookie: {
+                    secure: Environment.https,
+                    httpOnly: true,
+                    maxAge: 24 * 60 * 60 * 1000, // Cookies duran 24 hs
+                },
+            })
+        );
 
         // Configure Passport
         PassportConfig.configure(this.app);
@@ -60,7 +65,9 @@ class App {
 
         this.app.use('/api/deck', deckController.router);
 
-        this.app.get('/health', (req, res) => {res.status(StatusCodes.OK).send()})
+        this.app.get('/health', (req, res) => {
+            res.status(StatusCodes.OK).send();
+        });
 
         // General exception handling (debe ser el último middleware)
         this.app.use((err: Error, req: Request, res: Response, next: NextFunction) => {

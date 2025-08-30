@@ -17,4 +17,4 @@ export interface DecksResponseDTO {
 
 export interface DeckResponseDTO {
     deck: DeckDTO;
-} 
+}

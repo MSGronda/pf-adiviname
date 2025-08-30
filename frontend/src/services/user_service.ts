@@ -1,4 +1,4 @@
-import { BaseApiService } from "./base_api_service";
+import { BaseApiService } from './base_api_service';
 
 // = = = = = User Profile Interface = = = = =
 export interface UserProfile {
@@ -15,21 +15,21 @@ export class UserService extends BaseApiService {
     public static handleOAuthCallback(): string | null {
         const urlParams = new URLSearchParams(window.location.search);
         const token = urlParams.get('token');
-        
+
         if (token) {
             this.setAccessToken(token);
             // Clean up the URL by removing the token parameter
             window.history.replaceState({}, document.title, window.location.pathname);
             return token;
         }
-        
+
         return null;
     }
 
     public static async logout(): Promise<void> {
         try {
             await this.fetchWithAuth('auth/logout', {
-                method: 'POST'
+                method: 'POST',
             });
         } catch (error) {
             console.error('Logout error:', error);
@@ -64,10 +64,15 @@ export class UserService extends BaseApiService {
     private static decodeJwtPayload(token: string): any {
         const base64Url = token.split('.')[1];
         const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
-            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-        }).join(''));
-        
+        const jsonPayload = decodeURIComponent(
+            atob(base64)
+                .split('')
+                .map(function (c) {
+                    return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+                })
+                .join('')
+        );
+
         return JSON.parse(jsonPayload);
     }
 }

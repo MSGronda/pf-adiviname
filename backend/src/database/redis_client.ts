@@ -1,5 +1,5 @@
 import Redis from 'ioredis';
-import Environment from "../environment/environment";
+import Environment from '../environment/environment';
 import logger from '../logger/logger';
 
 export class RedisClient {
@@ -17,7 +17,7 @@ export class RedisClient {
             this.logger.info('Redis connected');
         });
 
-        this.client.on('error', (err) => {
+        this.client.on('error', err => {
             this.logger.error('Redis error', err);
         });
     }

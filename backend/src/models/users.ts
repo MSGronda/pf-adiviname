@@ -15,5 +15,4 @@ declare global {
 // = = = = =  User de Postgres  = = = = =
 export interface User extends UserProfile {
     id: number;
-
 }

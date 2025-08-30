@@ -19,9 +19,9 @@ export const GameCard: React.FC<CardProps> = ({
     onClick,
 }) => {
     // console.log(`GameCard: ${id} (${text}) - voteCount: ${voteCount}, isDiscarded: ${isDiscarded}, isSelected: ${isSelected}`);
-    
+
     const isDisabled = isDiscarded || !onClick;
-    
+
     return (
         <Card
             onClick={!isDiscarded ? onClick : undefined}
@@ -31,12 +31,10 @@ export const GameCard: React.FC<CardProps> = ({
             id={id}
         >
             <div className={styles.interior}>
-            {!isDiscarded && voteCount > 0 &&
-                <div className={styles.voteCount}>
-                    {voteCount}
-                </div>
-            }
-            <Text className={styles.text}>{text}</Text>
+                {!isDiscarded && voteCount > 0 && (
+                    <div className={styles.voteCount}>{voteCount}</div>
+                )}
+                <Text className={styles.text}>{text}</Text>
             </div>
         </Card>
     );

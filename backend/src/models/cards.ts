@@ -1,4 +1,3 @@
-
 export interface Hint {
     hint1: string;
     hint2: string;

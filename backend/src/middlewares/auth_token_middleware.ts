@@ -1,7 +1,11 @@
-import jwt from "jsonwebtoken";
-import Environment from "../environment/environment";
-import {NextFunction, Request, Response} from "express";
-import { InvalidRequestException, TokenExpiredException, InvalidTokenException } from "../exceptions/auth_exceptions";
+import jwt from 'jsonwebtoken';
+import Environment from '../environment/environment';
+import { NextFunction, Request, Response } from 'express';
+import {
+    InvalidRequestException,
+    TokenExpiredException,
+    InvalidTokenException,
+} from '../exceptions/auth_exceptions';
 
 // El middleware que autentica al usaurio cuando hace un pedido a un endpoint protegido
 function authenticateToken(req: Request, res: Response, next: NextFunction) {

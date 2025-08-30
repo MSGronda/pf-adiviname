@@ -1,13 +1,21 @@
-import redis from "../database/redis_client";
+import redis from '../database/redis_client';
 import {
     FailedToCreateRoomException,
     GameRoomDoesNotExistException,
     GameRoomIsNotJoinableException,
     InvalidJoinGameTokenException,
-    NicknameAlreadyInUseException
-} from "../exceptions/game_room_exceptions";
-import logger from "../logger/logger";
-import { GamePhase, GameRoom, GameRoomMetaInfo, GameRoomPlayer, GameRoomUserType, RoomState, RoomVotes } from "../models/game_room";
+    NicknameAlreadyInUseException,
+} from '../exceptions/game_room_exceptions';
+import logger from '../logger/logger';
+import {
+    GamePhase,
+    GameRoom,
+    GameRoomMetaInfo,
+    GameRoomPlayer,
+    GameRoomUserType,
+    RoomState,
+    RoomVotes,
+} from '../models/game_room';
 
 const ROOM_PREFIX = 'room';
 const MAX_ROOM_JOIN_ATTEMPTS = 5;
@@ -18,21 +26,21 @@ export class GameRoomPersistence {
     private logger = logger.child({ label: this.constructor.name });
 
     private generateMetaInfoKey(code: string) {
-        return `${ROOM_PREFIX}:${code}:meta`
+        return `${ROOM_PREFIX}:${code}:meta`;
     }
     private generatePlayersInfoKey(code: string) {
-        return `${ROOM_PREFIX}:${code}:players`
+        return `${ROOM_PREFIX}:${code}:players`;
     }
     private generateGameInfoKey(code: string) {
-        return `${ROOM_PREFIX}:${code}:game`
+        return `${ROOM_PREFIX}:${code}:game`;
     }
 
     private generateVoteInfoKey(code: string) {
-        return `${ROOM_PREFIX}:${code}:votes`
+        return `${ROOM_PREFIX}:${code}:votes`;
     }
 
     private generateDiscardedCardsKey(code: string) {
-        return `${ROOM_PREFIX}:${code}:discardedCards`
+        return `${ROOM_PREFIX}:${code}:discardedCards`;
     }
 
     private generateRandomIdx(): string {
@@ -51,30 +59,32 @@ export class GameRoomPersistence {
     public async createRoom(username: string, deckId: number): Promise<string> {
         let creationAttempts = 0;
         while (creationAttempts < MAX_ROOM_CREATE_ATTEMPTS) {
-
             const code = this.generateRandomCode();
             const metaInfo = this.generateMetaInfoKey(code);
             const playersInfo = this.generatePlayersInfoKey(code);
             const gameInfo = this.generateGameInfoKey(code);
 
             // Usamos multi para poder fijarnos si existe y luego insert, si es que no existe.
-            // Esto evitas race conditions dado que se hace de forma atomica. 
+            // Esto evitas race conditions dado que se hace de forma atomica.
             const multi = redis.multi();
 
-            multi.hsetnx(metaInfo, "admin", username);
+            multi.hsetnx(metaInfo, 'admin', username);
             // multi.hsetnx(metaInfo, "secret_key", this.generateRandomIdx());
-            multi.hsetnx(metaInfo, "deckId", deckId.toString());
+            multi.hsetnx(metaInfo, 'deckId', deckId.toString());
             multi.hsetnx(playersInfo, username, GameRoomUserType.ADMIN);
-            multi.hsetnx(gameInfo, "state", "lobby");
+            multi.hsetnx(gameInfo, 'state', 'lobby');
 
             const results = await multi.exec();
 
-            if (!results || results.some(([error, result]) => error || result as number == 0)) {
+            if (!results || results.some(([error, result]) => error || (result as number) === 0)) {
                 creationAttempts++;
-                this.logger.debug(`Unable to create room. Trying again... [code=${code}, creatorId=${username}]`)
-            }
-            else {
-                this.logger.info(`Created new room. [code=${code}, creator=${username}, deckId=${deckId}]`);
+                this.logger.debug(
+                    `Unable to create room. Trying again... [code=${code}, creatorId=${username}]`
+                );
+            } else {
+                this.logger.info(
+                    `Created new room. [code=${code}, creator=${username}, deckId=${deckId}]`
+                );
                 return code;
             }
         }
@@ -83,22 +93,25 @@ export class GameRoomPersistence {
     }
 
     public async getRoomInfo(code: string): Promise<GameRoom> {
-
         const metaInfo = this.generateMetaInfoKey(code);
         const playersInfo = this.generatePlayersInfoKey(code);
 
-        const response = await redis.multi()
-            .hgetall(metaInfo)
-            .hgetall(playersInfo)
-            .exec();
+        const response = await redis.multi().hgetall(metaInfo).hgetall(playersInfo).exec();
 
         if (!response) {
-            throw new Error("Something went wrong");
+            throw new Error('Something went wrong');
         }
 
         const [[metaErrors, meta], [playerErrors, players]] = response;
 
-        if (metaErrors || !meta || Object.keys(meta).length === 0 || playerErrors || !players || Object.keys(players).length === 0) {
+        if (
+            metaErrors ||
+            !meta ||
+            Object.keys(meta).length === 0 ||
+            playerErrors ||
+            !players ||
+            Object.keys(players).length === 0
+        ) {
             throw new GameRoomDoesNotExistException();
         }
 
@@ -106,12 +119,17 @@ export class GameRoomPersistence {
 
         return {
             metaInfo: meta as GameRoomMetaInfo,
-            players: Object.entries(players).map(([nickname, type]) => <GameRoomPlayer>{
-                nickname: nickname,
-                type: Number(type) === GameRoomUserType.ADMIN ? GameRoomUserType.ADMIN : GameRoomUserType.PLAYER
-            })
-        }
-
+            players: Object.entries(players).map(
+                ([nickname, type]) =>
+                    <GameRoomPlayer>{
+                        nickname: nickname,
+                        type:
+                            Number(type) === GameRoomUserType.ADMIN
+                                ? GameRoomUserType.ADMIN
+                                : GameRoomUserType.PLAYER,
+                    }
+            ),
+        };
     }
 
     public async joinRoom(code: string, username: string): Promise<void> {
@@ -150,7 +168,7 @@ export class GameRoomPersistence {
                 this.logger.info(`Player joined room. [code=${code}, username=${username}]`);
                 break;
             default:
-                throw new Error("Unexpected result from room join operation");
+                throw new Error('Unexpected result from room join operation');
         }
     }
 
@@ -167,7 +185,10 @@ export class GameRoomPersistence {
         return players;
     }
 
-    public async storeSession(sessionId: string, data: { roomCode: string, nickname: string, isAdmin: boolean, used: boolean }) {
+    public async storeSession(
+        sessionId: string,
+        data: { roomCode: string; nickname: string; isAdmin: boolean; used: boolean }
+    ) {
         await redis.set(`session:${sessionId}`, JSON.stringify(data), 'EX', 3600); // 1 hour TTL
     }
 
@@ -178,19 +199,26 @@ export class GameRoomPersistence {
 
     public async validateSession(sessionId: string): Promise<void> {
         const raw = await redis.get(`session:${sessionId}`);
-        if (!raw) throw new InvalidJoinGameTokenException();
+        if (!raw) {
+            throw new InvalidJoinGameTokenException();
+        }
 
         const session = JSON.parse(raw);
-        if (session.used) throw new InvalidJoinGameTokenException();
+        if (session.used) {
+            throw new InvalidJoinGameTokenException();
+        }
 
         // Marcar como usado
         session.used = true;
         await redis.set(`session:${sessionId}`, JSON.stringify(session), 'EX', 3600);
     }
 
-
     // This method is only used for the handle reconnect, given that they where disconnected, they have been removed
-    public async addPlayerToRoom(roomCode: string, nickname: string, isAdmin: boolean): Promise<void> {
+    public async addPlayerToRoom(
+        roomCode: string,
+        nickname: string,
+        isAdmin: boolean
+    ): Promise<void> {
         const playersKey = this.generatePlayersInfoKey(roomCode);
 
         const existingType = await redis.hget(playersKey, nickname);
@@ -208,26 +236,26 @@ export class GameRoomPersistence {
         await redis.hset(playersKey, nickname, userType);
     }
 
-
     public async removePlayerFromRoom(roomCode: string, sessionId: string): Promise<void> {
         const session = await this.getSession(sessionId);
-        if (!session) return;
-
+        if (!session) {
+            return;
+        }
 
         const players_key = this.generatePlayersInfoKey(roomCode);
         const nickname = session.nickname;
-        await redis.hdel(players_key, nickname)
+        await redis.hdel(players_key, nickname);
     }
 
-    public async setSocketBinding(sessionId: string, socketId: string): Promise<void>{
+    public async setSocketBinding(sessionId: string, socketId: string): Promise<void> {
         await redis.set(`session:${sessionId}:socket`, socketId, 'EX', 3600);
     }
 
-    public async getSocketBinding(sessionId: string): Promise<string | null>  {
+    public async getSocketBinding(sessionId: string): Promise<string | null> {
         return await redis.get(`session:${sessionId}:socket`);
     }
 
-    public async clearSocketBinding(sessionId: string): Promise<void>  {
+    public async clearSocketBinding(sessionId: string): Promise<void> {
         await redis.del(`session:${sessionId}:socket`);
     }
 
@@ -238,7 +266,7 @@ export class GameRoomPersistence {
 
     public async getRoomState(roomCode: string): Promise<RoomState> {
         const key = this.generateGameInfoKey(roomCode);
-        const state = await redis.hget(key, 'state')
+        const state = await redis.hget(key, 'state');
         if (state === null) {
             // Todo handle correctly?
             throw new Error('Room state not found');
@@ -249,9 +277,12 @@ export class GameRoomPersistence {
     public async initializeGameFlow(roomCode: string): Promise<void> {
         const key = this.generateGameInfoKey(roomCode);
         await redis.hset(key, [
-            'phase', GamePhase.WaitingForHint,
-            'currentHintIndex', 0,
-            'selectedHints', JSON.stringify([])
+            'phase',
+            GamePhase.WaitingForHint,
+            'currentHintIndex',
+            0,
+            'selectedHints',
+            JSON.stringify([]),
         ]);
     }
 
@@ -266,20 +297,19 @@ export class GameRoomPersistence {
         await redis.hset(key, 'phase', phase);
     }
 
-
     public async pushSelectedHint(roomCode: string, hint: string): Promise<number> {
         const key = this.generateGameInfoKey(roomCode);
-      
+
         // Retrieve current hints
         const raw = await redis.hget(key, 'selectedHints');
         const hints = raw ? JSON.parse(raw) : [];
-      
+
         // Add the new hint
         hints.push(hint);
-      
+
         // Save the updated list
         await redis.hset(key, 'selectedHints', JSON.stringify(hints));
-      
+
         return hints.length - 1; // return the index of the new hint
     }
 
@@ -302,7 +332,6 @@ export class GameRoomPersistence {
         const count = await redis.hget(key, 'currentHintIndex');
 
         return Number(count);
-
     }
 
     public async generateSecretCardId(roomCode: string): Promise<string> {
@@ -321,12 +350,14 @@ export class GameRoomPersistence {
     }
 
     public async selectGameMaster(roomCode: string): Promise<string | null> {
-        const playersKey = this.generatePlayersInfoKey(roomCode)
+        const playersKey = this.generatePlayersInfoKey(roomCode);
         const gameKey = this.generateGameInfoKey(roomCode);
 
         const usernames = await redis.hkeys(playersKey); // gets all field names (usernames)
 
-        if (usernames.length === 0) return null;
+        if (usernames.length === 0) {
+            return null;
+        }
 
         const randomIndex = Math.floor(Math.random() * usernames.length);
         const selectedNickname = usernames[randomIndex];
@@ -342,13 +373,17 @@ export class GameRoomPersistence {
     }
 
     public async getDeckId(roomCode: string): Promise<number | null> {
-        const key = this.generateMetaInfoKey(roomCode)
+        const key = this.generateMetaInfoKey(roomCode);
 
-        const deckId = await redis.hget(key, "deckId");
+        const deckId = await redis.hget(key, 'deckId');
         return Number(deckId);
     }
 
-    public async pushVoteCard(roomCode: string, nickname: string, cardId: string): Promise<boolean> {
+    public async pushVoteCard(
+        roomCode: string,
+        nickname: string,
+        cardId: string
+    ): Promise<boolean> {
         const voteInfoKey = this.generateVoteInfoKey(roomCode);
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
 
@@ -356,12 +391,12 @@ export class GameRoomPersistence {
         const isDiscarded = await redis.sismember(discardedKey, cardId);
         if (isDiscarded) {
             // TODO: change to something more approapiate
-            throw new Error("Cannot vote on a discarded card.");
+            throw new Error('Cannot vote on a discarded card.');
         }
 
         const existingVotesJson = await redis.hget(voteInfoKey, nickname);
 
-        let votes: string[] = existingVotesJson ? JSON.parse(existingVotesJson) : [];
+        const votes: string[] = existingVotesJson ? JSON.parse(existingVotesJson) : [];
 
         if (!votes.includes(cardId)) {
             votes.push(cardId);
@@ -371,7 +406,11 @@ export class GameRoomPersistence {
         return false; // Card already voted by this user, no change made
     }
 
-    public async deleteVoteCard(roomCode: string, nickname: string, cardId: string): Promise<boolean> {
+    public async deleteVoteCard(
+        roomCode: string,
+        nickname: string,
+        cardId: string
+    ): Promise<boolean> {
         const voteInfoKey = this.generateVoteInfoKey(roomCode);
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
 
@@ -379,14 +418,16 @@ export class GameRoomPersistence {
         const isDiscarded = await redis.sismember(discardedKey, cardId);
         if (isDiscarded) {
             // TODO: idem anterior
-            throw new Error("Cannot unvote a discarded card.");
+            throw new Error('Cannot unvote a discarded card.');
         }
 
         const existingVotesJson = await redis.hget(voteInfoKey, nickname);
 
-        if (!existingVotesJson) return false;
+        if (!existingVotesJson) {
+            return false;
+        }
 
-        let votes: string[] = JSON.parse(existingVotesJson);
+        const votes: string[] = JSON.parse(existingVotesJson);
         // Only proceed if the card was actually voted
         if (!votes.includes(cardId)) {
             return false;
@@ -449,50 +490,45 @@ export class GameRoomPersistence {
 
         // Delete all room-related keys from Redis
         await redis.del(metaKey, playersKey, gameKey, voteKey, discardedKey);
-        
+
         this.logger.info(`Completely deleted room from Redis [roomCode=${roomCode}]`);
     }
 
     public async clearDiscardedCards(roomCode: string): Promise<void> {
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
-        
+
         // Delete the Redis key that stores the discarded cards for this room
         await redis.del(discardedKey);
-        
+
         this.logger.debug(`Cleared discarded cards for room [roomCode=${roomCode}]`);
     }
-    
+
     public async clearHints(roomCode: string): Promise<void> {
         const key = this.generateGameInfoKey(roomCode);
-        
+
         // Clear selected hints and reset hint index
-        await redis.hset(key, [
-            'selectedHints', JSON.stringify([]),
-            'currentHintIndex', 0
-        ]);
-        
+        await redis.hset(key, ['selectedHints', JSON.stringify([]), 'currentHintIndex', 0]);
+
         this.logger.debug(`Cleared hints for room [roomCode=${roomCode}]`);
     }
-    
+
     public async clearSecretCard(roomCode: string): Promise<void> {
         const key = this.generateGameInfoKey(roomCode);
-        
+
         // Remove the secret card ID
         await redis.hdel(key, 'secret_key');
-        
+
         this.logger.debug(`Cleared secret card for room [roomCode=${roomCode}]`);
     }
-    
+
     public async clearGamePhase(roomCode: string): Promise<void> {
         const key = this.generateGameInfoKey(roomCode);
-        
+
         // Clear the game phase (this will be reset when a new game starts)
         await redis.hdel(key, 'phase');
-        
+
         this.logger.debug(`Cleared game phase for room [roomCode=${roomCode}]`);
     }
-
-
 }
 
 export const gameRoomPersistence = new GameRoomPersistence();

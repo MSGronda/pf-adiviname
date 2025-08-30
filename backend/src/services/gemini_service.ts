@@ -6,40 +6,40 @@ import { v4 as uuidv4 } from 'uuid';
 import { GeminiApiException } from '../exceptions/gemini_exceptions';
 
 export class GeminiService {
-    private logger = logger.child({label: this.constructor.name});
+    private logger = logger.child({ label: this.constructor.name });
     private genAI: GoogleGenerativeAI;
     private model: GenerativeModel;
 
     constructor() {
         this.genAI = new GoogleGenerativeAI(Environment.gemini.apiKey);
-        this.model = this.genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+        this.model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
     }
 
     public async generateCards(request: GeminiRequest): Promise<GeminiResponse> {
         try {
-            
-            this.logger.info(`Generating cards with Gemini [prompt length=${request.prompt.length}]`);
+            this.logger.info(
+                `Generating cards with Gemini [prompt length=${request.prompt.length}]`
+            );
             const geminiResponse = await this.geminiCardGeneration(request);
             this.logger.info(`Cards generated [responseId=${geminiResponse.id}]`);
             return geminiResponse;
-
         } catch (error: any) {
             this.logger.error(`Error while generating cards: ${error.message}`);
-            throw error; 
+            throw error;
         }
     }
 
     public async generateHints(request: GeminiRequest): Promise<GeminiResponse> {
         try {
-
-            this.logger.info(`Generating hints with Gemini [prompt length=${request.prompt.length}]`);
+            this.logger.info(
+                `Generating hints with Gemini [prompt length=${request.prompt.length}]`
+            );
             const geminiResponse = await this.geminiHintsGeneration(request);
             this.logger.info(`Hints generated [responseId=${geminiResponse.id}]`);
             return geminiResponse;
-
         } catch (error: any) {
             this.logger.error(`Error while generating hints: ${error.message}`);
-            throw error; 
+            throw error;
         }
     }
 
@@ -56,7 +56,7 @@ export class GeminiService {
                 id: uuidv4(),
                 content: content.trim(),
                 timestamp: new Date(),
-                prompt: request.prompt
+                prompt: request.prompt,
             };
 
             return geminiResponse;
@@ -68,7 +68,6 @@ export class GeminiService {
 
     private buildCardPrompt(request: GeminiRequest): string {
         let prompt = request.prompt;
-        
 
         // falta agregarle al prompt como queremos el formato para que nos devuelva las cartas
         if (prompt) {
@@ -93,20 +92,18 @@ export class GeminiService {
                 id: uuidv4(),
                 content: content.trim(),
                 timestamp: new Date(),
-                prompt: request.prompt
+                prompt: request.prompt,
             };
 
             return geminiResponse;
-
         } catch (error: any) {
             this.logger.error(`Error generating content with Gemini: ${error.message}`);
             throw new GeminiApiException(`Failed to generate content: ${error.message}`);
         }
     }
     private buildHintsPrompt(request: GeminiRequest): string {
-        return `I need 5 binary hints for ${request.prompt}. The hints should be opposing concepts, similar to 'hot-cold' or 'night-day,' to help players guess the card. The hints should encompass a variety of subjects.`
+        return `I need 5 binary hints for ${request.prompt}. The hints should be opposing concepts, similar to 'hot-cold' or 'night-day,' to help players guess the card. The hints should encompass a variety of subjects.`;
     }
-
 }
 
 export const geminiService = new GeminiService();

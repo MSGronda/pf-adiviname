@@ -3,17 +3,26 @@ import { v4 as uuidv4 } from 'uuid';
 import Environment from '../environment/environment';
 import { InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
-import { GamePhase, GameRoom, GameRoomPlayer, JoinGameToken, RoomState, RoomVotes } from '../models/game_room';
-import { gameRoomPersistence } from "../persistence/game_room_persistence";
+import {
+    GamePhase,
+    GameRoom,
+    GameRoomPlayer,
+    JoinGameToken,
+    RoomState,
+    RoomVotes,
+} from '../models/game_room';
+import { gameRoomPersistence } from '../persistence/game_room_persistence';
 
 const JWT_SECRET = Environment.jwtSecret;
 const JWT_EXPIRES_IN = '5m'; // or 300 seconds
 
-
 export class GameRoomService {
     private logger = logger.child({ label: this.constructor.name });
 
-    public async createRoom(username: string, deckId: number): Promise<{ code: string; token: string }> {
+    public async createRoom(
+        username: string,
+        deckId: number
+    ): Promise<{ code: string; token: string }> {
         const code = await gameRoomPersistence.createRoom(username, deckId);
 
         const { token, sessionId } = this.createJoinGameToken(code, username, true);
@@ -21,7 +30,7 @@ export class GameRoomService {
         const data = { roomCode: code, nickname: username, isAdmin: true, used: false };
         await this.storeSession(sessionId, data);
 
-        return { code, token }
+        return { code, token };
     }
 
     public async getRoom(code: string): Promise<GameRoom> {
@@ -44,7 +53,10 @@ export class GameRoomService {
         return gameRoomPersistence.getGameRoomPlayers(roomCode);
     }
 
-    private async storeSession(sessionId: string, data: { roomCode: string, nickname: string, isAdmin: boolean, used: boolean }) {
+    private async storeSession(
+        sessionId: string,
+        data: { roomCode: string; nickname: string; isAdmin: boolean; used: boolean }
+    ) {
         await gameRoomPersistence.storeSession(sessionId, data);
     }
 
@@ -53,7 +65,11 @@ export class GameRoomService {
         return session;
     }
 
-    public async addPlayerToRoom(roomCode: string, nickname: string, isAdmin: boolean): Promise<void> {
+    public async addPlayerToRoom(
+        roomCode: string,
+        nickname: string,
+        isAdmin: boolean
+    ): Promise<void> {
         gameRoomPersistence.addPlayerToRoom(roomCode, nickname, isAdmin);
     }
 
@@ -61,7 +77,11 @@ export class GameRoomService {
         gameRoomPersistence.removePlayerFromRoom(roomCode, sessionId);
     }
 
-    private createJoinGameToken(roomCode: string, nickname: string, isAdmin: boolean): { token: string, sessionId: string } {
+    private createJoinGameToken(
+        roomCode: string,
+        nickname: string,
+        isAdmin: boolean
+    ): { token: string; sessionId: string } {
         const sessionId = uuidv4(); // nonce
         const payload: JoinGameToken = { roomCode, nickname, sessionId, isAdmin };
 
@@ -69,7 +89,7 @@ export class GameRoomService {
             expiresIn: JWT_EXPIRES_IN,
         });
 
-        this.logger.info(`Created new JoinGameToken [room=${roomCode}, nickname=${nickname}]`)
+        this.logger.info(`Created new JoinGameToken [room=${roomCode}, nickname=${nickname}]`);
         return { token, sessionId };
     }
 
@@ -77,6 +97,7 @@ export class GameRoomService {
         try {
             return jwt.verify(token, JWT_SECRET) as JoinGameToken;
         } catch (error) {
+            console.error(`Got error whilst verifying join-game token. [error: ${error}]`);
             throw new InvalidJoinGameTokenException();
         }
     }
@@ -110,16 +131,16 @@ export class GameRoomService {
         gameRoomPersistence.initializeGameFlow(roomCode);
     }
 
-    public async getRoomPhase(roomCode: string): Promise<GamePhase | null>{
+    public async getRoomPhase(roomCode: string): Promise<GamePhase | null> {
         return gameRoomPersistence.getRoomPhase(roomCode);
     }
 
-    public async setRoomPhase(roomCode: string, phase: GamePhase): Promise<void>{
+    public async setRoomPhase(roomCode: string, phase: GamePhase): Promise<void> {
         gameRoomPersistence.setRoomPhase(roomCode, phase);
     }
 
     public async pushSelectedHint(roomCode: string, hint: string): Promise<number> {
-        return gameRoomPersistence.pushSelectedHint(roomCode, hint)
+        return gameRoomPersistence.pushSelectedHint(roomCode, hint);
     }
 
     public async increaseHintIndex(roomCode: string): Promise<void> {
@@ -154,10 +175,15 @@ export class GameRoomService {
         return await gameRoomPersistence.getDeckId(roomCode);
     }
 
-    public async voteCard(roomCode: string, nickname: string, cardId: string, selected: boolean): Promise<boolean> {
+    public async voteCard(
+        roomCode: string,
+        nickname: string,
+        cardId: string,
+        selected: boolean
+    ): Promise<boolean> {
         if (selected) {
             return gameRoomPersistence.pushVoteCard(roomCode, nickname, cardId);
-        }else {
+        } else {
             return gameRoomPersistence.deleteVoteCard(roomCode, nickname, cardId);
         }
     }
@@ -185,21 +211,18 @@ export class GameRoomService {
     public async clearDiscardedCards(roomCode: string): Promise<void> {
         await gameRoomPersistence.clearDiscardedCards(roomCode);
     }
-      
+
     public async clearHints(roomCode: string): Promise<void> {
         await gameRoomPersistence.clearHints(roomCode);
     }
-    
+
     public async clearSecretCard(roomCode: string): Promise<void> {
         await gameRoomPersistence.clearSecretCard(roomCode);
     }
-    
+
     public async clearGamePhase(roomCode: string): Promise<void> {
         await gameRoomPersistence.clearGamePhase(roomCode);
     }
-
 }
 
 export const gameRoomService = new GameRoomService();
-
-

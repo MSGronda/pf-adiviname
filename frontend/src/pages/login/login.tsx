@@ -1,18 +1,18 @@
-import React, { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { UserService } from "../../services/user_service";
-import styles from "./login.module.css";
+import React, { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { UserService } from '../../services/user_service';
+import styles from './login.module.css';
 
 const Login: React.FC = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
         // Set page title
-        document.title = "Iniciar sesión - Adiviname";
-        
+        document.title = 'Iniciar sesión - Adiviname';
+
         // Check if user is already authenticated
         if (UserService.isAuthenticated()) {
-            navigate("/home");
+            navigate('/home');
         }
     }, [navigate]);
 
@@ -26,41 +26,32 @@ const Login: React.FC = () => {
     };
 
     const handleBack = () => {
-        navigate("/");
+        navigate('/');
     };
 
     return (
         <div className={styles.container}>
             <h1 className={styles.title}>Bienvenido</h1>
-            
+
             <div className={styles.form}>
-                <button 
-                    className={styles.backButton}
-                    onClick={handleBack}
-                >
+                <button className={styles.backButton} onClick={handleBack}>
                     ← Volver
                 </button>
-                
+
                 <h2 className={styles.subtitle}>Comenzar</h2>
-                
-                <button 
-                    className={styles.googleButton}
-                    onClick={handleGoogleLogin}
-                >
+
+                <button className={styles.googleButton} onClick={handleGoogleLogin}>
                     Iniciar sesión con Google
                 </button>
-                
+
                 <div className={styles.divider}>
                     <span>o</span>
                 </div>
-                
-                <button 
-                    className={styles.googleButton}
-                    onClick={handleGoogleSignup}
-                >
+
+                <button className={styles.googleButton} onClick={handleGoogleSignup}>
                     Registrarse con Google
                 </button>
-                
+
                 <p className={styles.info}>
                     Ambas opciones usan Google OAuth para autenticación segura
                 </p>
@@ -69,4 +60,4 @@ const Login: React.FC = () => {
     );
 };
 
-export default Login; 
+export default Login;

@@ -2,7 +2,7 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import http from 'http';
 import Redis from 'ioredis';
 import { Server as SocketIOServer } from 'socket.io';
-import appInstance from "./app";
+import appInstance from './app';
 import Environment from './environment/environment';
 import { WebSocketHandler } from './web-socket/web_socket_handler';
 
@@ -12,10 +12,10 @@ const server = http.createServer(app);
 const io = new SocketIOServer(server, {
     cors: {
         origin: Environment.clientUrl,
-        methods: ["GET", "POST"],
-        credentials: true
+        methods: ['GET', 'POST'],
+        credentials: true,
     },
-    path: '/ws'
+    path: '/ws',
 });
 
 // Configure Socket.IO Redis adapter for multi-instance scaling
@@ -27,7 +27,10 @@ const wsHandler = new WebSocketHandler(io);
 wsHandler.initialize();
 
 async function startWithFallback() {
-    const startPort = typeof Environment.port === 'string' ? parseInt(Environment.port as string, 10) : (Environment.port as number);
+    const startPort =
+        typeof Environment.port === 'string'
+            ? parseInt(Environment.port as string, 10)
+            : (Environment.port as number);
     const maxAttempts = 20;
     let port = startPort;
 
@@ -63,7 +66,7 @@ async function startWithFallback() {
     console.error(`Failed to bind to any port in range ${startPort}..${port}`);
 }
 
-startWithFallback().catch((err) => {
+startWithFallback().catch(err => {
     console.error('Failed to start server:', err);
     process.exit(1);
 });

@@ -11,22 +11,22 @@ import User from './pages/user/user';
 import { SocketProvider } from './web_sockets/socketProvider';
 
 function App() {
-  return (
-    <SocketProvider>
-      <Router>
-        <Routes>
-          <Route path='/' element={<Landing />} />
-          <Route path='/login' element={<Login />} />
-          <Route path='/auth/success' element={<AuthSuccess />} />
-          <Route path='/home' element={<Home />} />
-          <Route path='/create-room' element={<CreateRoom />} />
-          <Route path='/join' element={<JoinRoom />} />
-          <Route path='/user' element={<User />} />
-          <Route path='/game/:code' element={<GameRoom />} />
-        </Routes>
-      </Router>
-    </SocketProvider>
-  )
+    return (
+        <SocketProvider>
+            <Router>
+                <Routes>
+                    <Route path="/" element={<Landing />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/auth/success" element={<AuthSuccess />} />
+                    <Route path="/home" element={<Home />} />
+                    <Route path="/create-room" element={<CreateRoom />} />
+                    <Route path="/join" element={<JoinRoom />} />
+                    <Route path="/user" element={<User />} />
+                    <Route path="/game/:code" element={<GameRoom />} />
+                </Routes>
+            </Router>
+        </SocketProvider>
+    );
 }
 
-export default App
+export default App;

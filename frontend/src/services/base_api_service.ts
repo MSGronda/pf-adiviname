@@ -1,6 +1,6 @@
-import type { AxiosRequestConfig, AxiosResponse } from "axios";
-import axios from "axios";
-import Environment from "../environment/environment";
+import type { AxiosRequestConfig, AxiosResponse } from 'axios';
+import axios from 'axios';
+import Environment from '../environment/environment';
 
 export class BaseApiService {
     protected static API_URL: string = Environment.backend_api_url || 'http://localhost:3000/api';
@@ -12,25 +12,31 @@ export class BaseApiService {
         this.accessToken = localStorage.getItem(this.ACCESS_TOKEN_KEY);
     }
 
-    public static async fetchWithoutAuth<T>(url: string, config: AxiosRequestConfig = {}): Promise<AxiosResponse<T>> {
+    public static async fetchWithoutAuth<T>(
+        url: string,
+        config: AxiosRequestConfig = {}
+    ): Promise<AxiosResponse<T>> {
         return axios({
             ...config,
             url: `${this.API_URL}/${url}`,
             headers: {
-                "Content-Type": "application/json",
+                'Content-Type': 'application/json',
                 ...config.headers,
             },
         });
     }
 
-    public static async fetchWithAuth<T>(url: string, config: AxiosRequestConfig = {}): Promise<AxiosResponse<T>> {
+    public static async fetchWithAuth<T>(
+        url: string,
+        config: AxiosRequestConfig = {}
+    ): Promise<AxiosResponse<T>> {
         try {
             return await axios({
                 ...config,
                 url: `${this.API_URL}/${url}`,
                 headers: {
-                    "Content-Type": "application/json",
-                    ...(this.accessToken && { "Authorization": `Bearer ${this.accessToken}` }),
+                    'Content-Type': 'application/json',
+                    ...(this.accessToken && { Authorization: `Bearer ${this.accessToken}` }),
                     ...config.headers,
                 },
             });
@@ -45,13 +51,17 @@ export class BaseApiService {
 
     private static async refreshToken(): Promise<void> {
         try {
-            const response = await axios.post(`${this.API_URL}/auth/refresh-token`, {}, {
-                withCredentials: true,
-            });
+            const response = await axios.post(
+                `${this.API_URL}/auth/refresh-token`,
+                {},
+                {
+                    withCredentials: true,
+                }
+            );
             this.setAccessToken(response.data.accessToken);
         } catch (error) {
             this.clearAccessToken();
-            throw new Error("Failed to refresh token");
+            throw new Error('Failed to refresh token');
         }
     }
 
@@ -64,4 +74,4 @@ export class BaseApiService {
         this.accessToken = null;
         localStorage.removeItem(this.ACCESS_TOKEN_KEY);
     }
-} 
+}
