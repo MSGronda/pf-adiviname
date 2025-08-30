@@ -4,6 +4,7 @@ import Redis from 'ioredis';
 import { Server as SocketIOServer } from 'socket.io';
 import appInstance from './app';
 import Environment from './environment/environment';
+import { log } from './logger/logger';
 import { WebSocketHandler } from './web-socket/web_socket_handler';
 
 const app = appInstance.getApp();
@@ -53,7 +54,7 @@ async function startWithFallback() {
                 server.once('listening', onListening);
                 server.listen(port);
             });
-            console.log(`Server is running at http://localhost:${port}`);
+            log.info(`Server is running at http://localhost:${port}`, { port, attempt });
             return;
         } catch (err) {
             if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
@@ -63,10 +64,14 @@ async function startWithFallback() {
             throw err;
         }
     }
-    console.error(`Failed to bind to any port in range ${startPort}..${port}`);
+    log.error(`Failed to bind to any port in range ${startPort}..${port}`, {
+        startPort,
+        finalPort: port,
+        maxAttempts,
+    });
 }
 
 startWithFallback().catch(err => {
-    console.error('Failed to start server:', err);
+    log.error('Failed to start server', { error: err.message, stack: err.stack });
     process.exit(1);
 });

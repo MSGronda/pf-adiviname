@@ -97,7 +97,10 @@ export class GameRoomService {
         try {
             return jwt.verify(token, JWT_SECRET) as JoinGameToken;
         } catch (error) {
-            console.error(`Got error whilst verifying join-game token. [error: ${error}]`);
+            this.logger.error('Got error whilst verifying join-game token', {
+                error: error instanceof Error ? error.message : String(error),
+                stack: error instanceof Error ? error.stack : undefined,
+            });
             throw new InvalidJoinGameTokenException();
         }
     }

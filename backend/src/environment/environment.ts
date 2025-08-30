@@ -6,6 +6,7 @@ const Environment = {
     port: process.env.PORT || 3000,
     clientUrl: process.env.CLIENT_URL,
     jwtSecret: process.env.JWT_SECRET || 'default_secret',
+    logLevel: process.env.LOG_LEVEL || 'info',
     https: process.env.NODE_ENV === 'production',
     testing: process.env.NODE_ENV === 'production',
     googleAuth: {
