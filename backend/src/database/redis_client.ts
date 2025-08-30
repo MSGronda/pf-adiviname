@@ -8,7 +8,10 @@ export class RedisClient {
     private logger = logger.child({ label: this.constructor.name });
 
     private constructor() {
-        this.client = new Redis(Environment.redis.port);
+        this.client = new Redis({
+            host: Environment.redis.host,
+            port: Environment.redis.port,
+        });
 
         this.client.on('connect', () => {
             this.logger.info('Redis connected');

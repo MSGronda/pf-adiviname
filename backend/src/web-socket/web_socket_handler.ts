@@ -1,11 +1,10 @@
-import { Server as SocketIOServer, Socket } from 'socket.io';
-import { Room } from './room';
-import { WSEvents } from './wsEvents';
-import { gameRoomService } from '../services/game_room_service';
-import { DeckService } from '../services/deck_service';
+import { Socket, Server as SocketIOServer } from 'socket.io';
 import { GameRoomDoesNotExistException, InvalidJoinGameTokenException } from '../exceptions/game_room_exceptions';
 import logger from '../logger/logger';
 import { GamePhase, RoomState } from '../models/game_room';
+import { gameRoomService } from '../services/game_room_service';
+import { Room } from './room';
+import { WSEvents } from './wsEvents';
 
 export class WebSocketHandler {
   private logger = logger.child({ label: this.constructor.name });
@@ -92,7 +91,7 @@ export class WebSocketHandler {
 
       let room = this.activeRooms.get(roomCode);
       if (!room) {
-        room = new Room(roomCode);
+        room = new Room(this.io, roomCode);
         this.activeRooms.set(roomCode, room);
         this.logger.info(`Created new room instance [roomCode=${roomCode}]`);
       }
@@ -160,7 +159,7 @@ export class WebSocketHandler {
 
         // Only allow reconnection if room is in lobby state or if there are still active players
         if (roomState === 'lobby' || players.length > 0) {
-          room = new Room(roomCode);
+          room = new Room(this.io, roomCode);
           this.activeRooms.set(roomCode, room);
           this.logger.info(`Recreated in-memory room during reconnect [roomCode=${roomCode}, state=${roomState}, players=${players.length}]`);
         } else {
@@ -208,7 +207,7 @@ export class WebSocketHandler {
     const room = this.socketToRoom.get(socket.id);
     if (!room) return;
 
-    if (!room.isAdmin(socket)) {
+    if (!(await room.isAdmin(socket))) {
       socket.emit(WSEvents.GAME_ERROR, { message: "Solo el admin puede iniciar la partida." });
       return;
     }
@@ -226,7 +225,8 @@ export class WebSocketHandler {
     const room = this.socketToRoom.get(socket.id);
     if (!room) return;
 
-    if (socket.id !== room.gameMasterSocket?.id) {
+    const isGm = await room.isGameMaster(socket);
+    if (!isGm) {
       socket.emit(WSEvents.GAME_ERROR, { message: "Solo el Game Master puede seleccionar pistas." });
       return;
     }
@@ -252,7 +252,7 @@ export class WebSocketHandler {
     const room = this.socketToRoom.get(socket.id);
     if (!room) return;
 
-    if (socket.id === room.gameMasterSocket?.id) {
+    if (await room.isGameMaster(socket)) {
       socket.emit(WSEvents.GAME_ERROR, { message: "El game master no puede votar cartas" });
       return;
     }
@@ -292,7 +292,7 @@ export class WebSocketHandler {
       return;
     }
     // check if admin emited event
-    if (!room.isAdmin(socket)) {
+    if (!(await room.isAdmin(socket))) {
       socket.emit(WSEvents.GAME_ERROR, { message: "Solo el admin puede comenzar la partida nueva." });
       return;
     }
@@ -402,7 +402,7 @@ export class WebSocketHandler {
       this.logger.info(`Player left game [roomCode=${room.code}, nickname=${nickname}, socketId=${socket.id}]`);
 
       // If room is empty, clean it up
-      if (room.isEmpty()) {
+      if (await room.isEmpty()) {
         this.logger.info(`Room is empty after player left, deleting [roomCode=${room.code}]`);
         this.activeRooms.delete(room.code);
 
@@ -438,7 +438,7 @@ export class WebSocketHandler {
     room.removePlayer(socket)
     this.socketToRoom.delete(socket.id)
 
-    if (room.isEmpty()) { // Sin sockets en room
+    if (await room.isEmpty()) { // Sin sockets en room
       this.logger.info(`Room is empty after disconnect, deleting [roomCode=${room.code}]`);
       this.activeRooms.delete(room.code)
 

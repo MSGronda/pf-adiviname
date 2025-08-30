@@ -1,9 +1,9 @@
-import { Socket } from 'socket.io';
-import { gameRoomService } from '../services/game_room_service';
-import { DeckService } from '../services/deck_service';
+import { Socket, Server as SocketIOServer } from 'socket.io';
 import { Deck } from '../models/cards';
-import { WSEvents } from './wsEvents';
 import { GamePhase, RoomState } from '../models/game_room';
+import { DeckService } from '../services/deck_service';
+import { gameRoomService } from '../services/game_room_service';
+import { WSEvents } from './wsEvents';
 
 
 
@@ -12,91 +12,99 @@ const TOTAL_CARD_AMOUNT = 16;
 
 export class Room {
   code: string;
-  sockets: Map<string, Socket>;
-  adminSocket: Socket | null = null;
-
-  gameMasterSocket: Socket | null = null;
+  private io: SocketIOServer;
   private timerInterval: NodeJS.Timeout | null = null;
+  private gameMasterSocketId: string | null = null;
 
-  constructor(code: string) {
+  constructor(io: SocketIOServer, code: string) {
+    this.io = io;
     this.code = code;
-    this.sockets = new Map();
   }
 
   addPlayer(socket: Socket, isAdmin: boolean) {
-    this.sockets.set(socket.id, socket);
-    if (isAdmin) {
-      this.adminSocket = socket;
-    }
+    socket.join(this.code);
   }
 
   // Add method to update game master socket
   async updateGameMasterSocket(socket: Socket) {
-    this.gameMasterSocket = socket;
+    this.gameMasterSocketId = socket.id;
   }
 
   updateAdminSocket(socket: Socket) {
-    this.adminSocket = socket;
+    // No-op; admin is resolved via Redis
   }
 
-  isAdmin(socket: Socket): boolean {
-    return this.adminSocket?.id === socket.id;
-  }
-
-  isGameMaster(socket: Socket): boolean {
-    return this.gameMasterSocket?.id === socket.id
-  }
-
-  removePlayer(socket: Socket) {
-    this.sockets.delete(socket.id);
-    if (this.sockets.size === 0) {
-      this.clearTimerInterval();
+  async isAdmin(socket: Socket): Promise<boolean> {
+    const sessionId = socket.data.sessionId;
+    if (!sessionId) return false;
+    const session = await gameRoomService.getSession(sessionId);
+    if (!session) return false;
+    try {
+      const roomInfo = await gameRoomService.getRoom(this.code);
+      return roomInfo.metaInfo.admin === session.nickname;
+    } catch {
+      return false;
     }
   }
 
+  async isGameMaster(socket: Socket): Promise<boolean> {
+    const sessionId = socket.data.sessionId;
+    if (!sessionId) return false;
+    const session = await gameRoomService.getSession(sessionId);
+    if (!session) return false;
+    const currentGameMaster = await gameRoomService.getCurrentGameMaster(this.code);
+    return currentGameMaster === session.nickname;
+  }
+
+  removePlayer(socket: Socket) {
+    socket.leave(this.code);
+  }
+
   broadcast(event: string, data: object, exceptSocket?: Socket) {
-    console.log(`📡 Broadcasting event "${event}" to ${this.sockets.size} sockets`);
-    for (const socket of this.sockets.values()) {
-      if (socket !== exceptSocket) {
-        console.log(`  -> Sending to socket ${socket.id}`);
-        socket.emit(event, data);
-      }
+    if (exceptSocket) {
+      this.io.to(this.code).except(exceptSocket.id).emit(event, data);
+    } else {
+      this.io.to(this.code).emit(event, data);
     }
   }
 
   async getLobbyState() {
+    const sockets = await this.io.in(this.code).fetchSockets();
     const playerStates = await Promise.all(
-      Array.from(this.sockets.values()).map(async (socket) => {
+      sockets.map(async (socket) => {
         const sessionId = socket.data.sessionId;
         let nickname = 'Unknown';
-  
+        let isAdmin = false;
         if (sessionId) {
           const session = await gameRoomService.getSession(sessionId);
           if (session?.nickname) {
             nickname = session.nickname;
           }
+          if (session?.roomCode === this.code) {
+            try {
+              const roomInfo = await gameRoomService.getRoom(this.code);
+              isAdmin = roomInfo.metaInfo.admin === session.nickname;
+            } catch {}
+          }
         }
-  
         return {
           socketId: socket.id,
           nickname,
-          isAdmin: this.isAdmin(socket)
+          isAdmin
         };
       })
     );
 
-    console.log(playerStates)
-  
     return {
       players: playerStates
     };
   }
 
-  getInGameState(gameMasterNickname:string, deck: Deck) {
+  getInGameState(gameMasterNickname:string, deck: Deck, gameMasterSocketId?: string | null) {
     console.log('📊 Building getInGameState with:');
     console.log('  - gameMasterNickname:', gameMasterNickname);
-    console.log('  - gameMasterSocket exists:', !!this.gameMasterSocket);
-    console.log('  - gameMasterSocket.id:', this.gameMasterSocket?.id);
+    console.log('  - gameMasterSocketId exists:', !!this.gameMasterSocketId);
+    console.log('  - gameMasterSocketId:', this.gameMasterSocketId);
     console.log('  - deck exists:', !!deck);
     console.log('  - deck.id:', deck?.id);
     
@@ -113,8 +121,8 @@ export class Room {
       roomState: RoomState.InGame, // Incluir el estado de la sala
       gameMaster: {
         nickname: gameMasterNickname, // TODO: change to obtain gameMasterNickname from redis? to handle reconnect?
-        socketId: this.gameMasterSocket?.id,
-        isAdmin: this.gameMasterSocket ? this.isAdmin(this.gameMasterSocket) : false
+        socketId: gameMasterSocketId || this.gameMasterSocketId || null,
+        isAdmin: false
       },
       deck: {
         id: deck.id,
@@ -174,8 +182,8 @@ export class Room {
       selectedHints,
       gameMaster: gameMasterNickname ? {
         nickname: gameMasterNickname,
-        socketId: this.gameMasterSocket?.id,
-        isAdmin: this.gameMasterSocket ? this.isAdmin(this.gameMasterSocket) : false
+        socketId: await this.getGameMasterSocketId(gameMasterNickname),
+        isAdmin: false
       } : null,
       nickname: nickname
     };
@@ -189,7 +197,7 @@ export class Room {
     console.log('🔄 sendReconnectionData: All selected hints:', selectedHints);
 
     // send game master the secret card regardless of phase
-    if (this.isGameMaster(socket)) {
+    if (await this.isGameMaster(socket)) {
       // Send secret card information to reconnecting game master
       const secretCardId = await gameRoomService.getSecretCardId(this.code);
       if (secretCardId) {
@@ -256,8 +264,9 @@ export class Room {
     }
   }
 
-  isEmpty() {
-    return this.sockets.size === 0;
+  async isEmpty() {
+    const sockets = await this.io.in(this.code).fetchSockets();
+    return sockets.length === 0;
   }
 
   async startGame() {
@@ -280,9 +289,10 @@ export class Room {
       return;
     }
     
-    // Get game master socket BEFORE broadcasting
-    this.gameMasterSocket = await this.getGameMasterSocket(gameMasterUsername);
-    console.log('🔌 Game master socket found:', !!this.gameMasterSocket, 'Socket ID:', this.gameMasterSocket?.id);
+    // Get game master socket id BEFORE broadcasting (cross-instance)
+    const gameMasterSocketId = await this.getGameMasterSocketId(gameMasterUsername);
+    this.gameMasterSocketId = gameMasterSocketId || null;
+    console.log('🔌 Game master socket found:', !!gameMasterSocketId, 'Socket ID:', gameMasterSocketId);
 
     // Get deck cards and hints
     const deckId = await gameRoomService.getDeckId(this.code);
@@ -295,18 +305,18 @@ export class Room {
     console.log('📚 Deck retrieved:', !!deck, 'Title:', deck?.title);
 
     // Send game data to all players
-    const gameStartedData = this.getInGameState(gameMasterUsername, deck);
+    const gameStartedData = this.getInGameState(gameMasterUsername, deck, gameMasterSocketId);
     console.log('🚀 Broadcasting GAME_STARTED with data:', JSON.stringify(gameStartedData, null, 2));
     this.broadcast( WSEvents.GAME_STARTED, gameStartedData);
 
     // Send secret card to game master
-    console.log('🃏 Sending SECRET_CARD to game master:', this.gameMasterSocket?.id);
-    console.log('🃏 Game master socket exists:', !!this.gameMasterSocket);
+    console.log('🃏 Sending SECRET_CARD to game master:', gameMasterSocketId);
+    console.log('🃏 Game master socket exists:', !!gameMasterSocketId);
     console.log('🃏 Secret card ID being sent:', secretCardId);
-    if (this.gameMasterSocket) {
+    if (gameMasterSocketId) {
       console.log('🃏 About to emit SECRET_CARD event');
       const secretCardName = this.getSecretCardName(secretCardId, deck);
-      this.gameMasterSocket.emit(WSEvents.SECRET_CARD, {
+      this.io.to(gameMasterSocketId).emit(WSEvents.SECRET_CARD, {
         secretCardId: secretCardId,
         secretCardName: secretCardName
       });
@@ -332,17 +342,16 @@ export class Room {
     return secretCardId; // fallback to showing the raw ID
   }
 
-  async getGameMasterSocket(gameMasterNickname: string) {
-    for (const socket of this.sockets.values()) {
+  async getGameMasterSocketId(gameMasterNickname: string): Promise<string | null> {
+    const sockets = await this.io.in(this.code).fetchSockets();
+    for (const socket of sockets) {
       const sessionId = socket.data.sessionId;
       if (!sessionId) continue;
-  
       const session = await gameRoomService.getSession(sessionId);
       if (session?.nickname === gameMasterNickname) {
-        return socket;
+        return socket.id;
       }
     }
-  
     return null;
   }
 
@@ -627,12 +636,10 @@ export class Room {
   }
 
   async startNewGame(){
-    this.gameMasterSocket = null;
+    this.gameMasterSocketId = null;
     this.clearTimerInterval();
 
     this.broadcast(WSEvents.NEW_GAME_STARTED, {});
-    this.broadcast(WSEvents.LOBBY_STATE, this.getLobbyState())
+    this.broadcast(WSEvents.LOBBY_STATE, await this.getLobbyState())
   }
-
-  
 }

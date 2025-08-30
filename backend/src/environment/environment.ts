@@ -1,4 +1,4 @@
-import {config} from "dotenv";
+import { config } from "dotenv";
 
 config();       // Cargamos el .env
 
@@ -26,6 +26,7 @@ const Environment = {
         connectionTimeoutMillis: 2000
     },
     redis: {
+        host: process.env.REDIS_HOST || '127.0.0.1',
         port: parseInt(process.env.REDIS_PORT || '6379'),
     }
 }
