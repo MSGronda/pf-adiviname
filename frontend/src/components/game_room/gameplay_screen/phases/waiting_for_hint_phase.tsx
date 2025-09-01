@@ -13,6 +13,7 @@ const WaitingForHintPhase: React.FC<WaitingForHintPhaseProps> = ({
     round,
     selectedHints,
 }) => {
+  console.log(selectedHints)
     return (
         <Stack gap="md" align="center" justify="center" h="100%">
             <Alert

@@ -30,12 +30,13 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
     selectedHints,
     deckHints,
 }) => {
-    // console.log('VotingPhase: Received cards:', cards);
-    // console.log('VotingPhase: Cards length:', cards?.length);
-    // console.log('VotingPhase: First card:', cards?.[0]);
-    // console.log('VotingPhase: yourVotes:', yourVotes);
-    // console.log('VotingPhase: votes:', votes);
-    // console.log('VotingPhase: isGameMaster:', isGameMaster);
+  console.log(currentHintPair);
+  // console.log('VotingPhase: Received cards:', cards);
+  // console.log('VotingPhase: Cards length:', cards?.length);
+  // console.log('VotingPhase: First card:', cards?.[0]);
+  // console.log('VotingPhase: yourVotes:', yourVotes);
+  // console.log('VotingPhase: votes:', votes);
+  // console.log('VotingPhase: isGameMaster:', isGameMaster);
 
     const selectedCardIds = useMemo(() => new Set(yourVotes || []), [yourVotes]);
 

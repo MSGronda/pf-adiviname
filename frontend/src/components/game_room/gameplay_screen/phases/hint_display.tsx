@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, Group, Box, Paper, Stack } from '@mantine/core';
+import { Text, Group, Box, Stack } from '@mantine/core';
 
 interface HintDisplayProps {
     hintPair: { hint1: string; hint2: string };
@@ -10,6 +10,7 @@ interface HintDisplayProps {
 const HintDisplay: React.FC<HintDisplayProps> = ({ hintPair, selectedHint, round }) => {
     const isHint1Selected = selectedHint === hintPair.hint1;
     const isHint2Selected = selectedHint === hintPair.hint2;
+    console.log(round)
 
     return (
         <Group gap="md" align="center" justify="center">

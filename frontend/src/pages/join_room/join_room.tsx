@@ -13,7 +13,7 @@ const JoinRoom: React.FC = () => {
     const [nickname, setNickname] = useState('');
     const [roomValidated, setRoomValidated] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
-
+    console.log(isAnimating)
     useEffect(() => {
         // Set page title
         document.title = 'Unirse a sala - Adiviname';
@@ -28,6 +28,7 @@ const JoinRoom: React.FC = () => {
 
         try {
             const response = await GameRoomService.getRoom(gameCode);
+            console.log(response);
 
             setIsAnimating(true);
             // Wait for animation to complete before showing nickname form
@@ -67,7 +68,7 @@ const JoinRoom: React.FC = () => {
             navigate(`/game/${gameCode}`);
         } catch (error: any) {
             const { error_message, error_description, status } = parseBackendError(error);
-            console.log(error);
+            console.log(error, status)
             switch (error_message) {
                 case 'nickname conflict':
                     setError('Ese apodo ya está en uso en esta sala');

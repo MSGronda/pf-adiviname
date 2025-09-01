@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Paper, Text, Stack, Alert, Badge, Group } from '@mantine/core';
 import { IconTrophy, IconX, IconCheck } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
-import type { GameCardProps } from '../../../../types/game';
 
 interface RoundResultsPhaseProps {
     discardedCards: string[];
@@ -21,6 +20,7 @@ const RoundResultsPhase: React.FC<RoundResultsPhaseProps> = ({
     round,
     onNextRound,
 }) => {
+  console.log(onNextRound)
     // Mark discarded cards
     const cardsWithResults =
         deck?.cards.map((card: any) => ({

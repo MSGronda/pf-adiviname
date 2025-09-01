@@ -1,4 +1,4 @@
-import { Text, Paper, Group, Progress, Stack } from '@mantine/core';
+import { Text, Paper, Progress, Stack } from '@mantine/core';
 
 interface TimerProps {
     seconds: number;

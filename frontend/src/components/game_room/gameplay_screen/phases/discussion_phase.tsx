@@ -22,9 +22,10 @@ const DiscussionPhase: React.FC<DiscussionPhaseProps> = ({
     selectedHints,
     deckHints,
 }) => {
-    // console.log('DiscussionPhase: Received cards:', cards);
-    // console.log('DiscussionPhase: Cards length:', cards?.length);
-    // console.log('DiscussionPhase: First card:', cards?.[0]);
+  console.log(currentHintPair)
+  // console.log('DiscussionPhase: Received cards:', cards);
+  // console.log('DiscussionPhase: Cards length:', cards?.length);
+  // console.log('DiscussionPhase: First card:', cards?.[0]);
 
     return (
         <Stack gap="md">

@@ -100,3 +100,8 @@ jspm_packages/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Terraform
+*.tfstate
+*.tfstate.backup
+.terraform/

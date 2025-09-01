@@ -18,6 +18,7 @@ export const GameCard: React.FC<CardProps> = ({
     isSelected,
     onClick,
 }) => {
+    console.log(voters);
     // console.log(`GameCard: ${id} (${text}) - voteCount: ${voteCount}, isDiscarded: ${isDiscarded}, isSelected: ${isSelected}`);
 
     const isDisabled = isDiscarded || !onClick;

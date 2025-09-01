@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Paper, Text, Stack, Alert, Badge, Group, Loader } from '@mantine/core';
+import React from 'react';
+import { Paper, Text, Stack, Alert } from '@mantine/core';
 import { IconArrowRight } from '@tabler/icons-react';
 
 interface TransitionPhaseProps {

@@ -1,7 +1,10 @@
-export enum GameRoomUserType {
-    ADMIN = 1,
-    PLAYER = 2,
-}
+
+export type GameRoomUserType = 1 | 2;
+
+export const GameRoomUserType = {
+    ADMIN: 1 as GameRoomUserType,
+    PLAYER: 2 as GameRoomUserType,
+};
 
 export interface GameRoomPlayerDTO {
     nickname: string;

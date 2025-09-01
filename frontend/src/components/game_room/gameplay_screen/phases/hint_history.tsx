@@ -1,6 +1,5 @@
 import React from 'react';
-import { Stack, Text, Paper, Box, Group, Badge } from '@mantine/core';
-import { IconCheck } from '@tabler/icons-react';
+import { Text, Paper, Group } from '@mantine/core';
 import HintDisplay from './hint_display';
 
 interface HintHistoryProps {
@@ -10,6 +9,7 @@ interface HintHistoryProps {
 }
 
 const HintHistory: React.FC<HintHistoryProps> = ({ selectedHints, deckHints, currentRound }) => {
+    console.log(currentRound)
     // Filtrar solo las rondas que ya tienen hint seleccionada
     const completedRounds = selectedHints
         .map((hint, index) => ({

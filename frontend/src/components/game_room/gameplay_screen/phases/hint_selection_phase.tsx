@@ -17,7 +17,8 @@ const HintSelectionPhase: React.FC<HintSelectionPhaseProps> = ({
     deck,
     round,
 }) => {
-    const [selectedHint, setSelectedHint] = useState<string | null>(null);
+  console.log(deck)
+  const [selectedHint, setSelectedHint] = useState<string | null>(null);
 
     const handleHintSelect = (hint: string) => {
         setSelectedHint(hint);
