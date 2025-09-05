@@ -209,6 +209,14 @@ export class WebSocketHandler {
             await room.updateGameMasterSocket(socket);
         }
 
+        const sockets = await this.io.in(room.code).fetchSockets();
+        const playerCount = sockets.length;
+        const gmConnected = await room.isGameMasterConnected();
+
+        if (playerCount > 1 && gmConnected) {
+            await room.endReconnectionTimer();
+        }
+
         // set socket binding just like in handle join room
         socket.data.sessionId = sessionId;
         await gameRoomService.setSocketBinding(sessionId, socket.id);
@@ -481,6 +489,16 @@ export class WebSocketHandler {
                 `Player left game [roomCode=${room.code}, nickname=${nickname}, socketId=${socket.id}]`
             );
 
+            // check if GM left or only one player left
+            const playerCount = await room.getPlayerCount();
+            const isGameMaster = await room.isGameMaster(socket);
+
+            if (playerCount === 1 || (playerCount > 1 && isGameMaster)) {
+                // End game immediately
+                await room.endGameDoToInactivity();
+
+            }
+
             // If room is empty, clean it up
             if (await room.isEmpty()) {
                 this.logger.info(
@@ -529,6 +547,15 @@ export class WebSocketHandler {
 
         room.removePlayer(socket);
         this.socketToRoom.delete(socket.id);
+
+        const playerCount = await room.getPlayerCount();
+        const isGameMaster = await room.isGameMaster(socket);
+
+        if (playerCount === 1) {
+            await room.startReconnectionTimer('No hay suficientes jugadores conectados');
+        } else if (playerCount > 1 && isGameMaster) {
+            await room.startReconnectionTimer('El Game Master se ha desconectado');
+        }
 
         if (await room.isEmpty()) {
             // Sin sockets en room

@@ -43,6 +43,10 @@ export class GameRoomPersistence {
         return `${ROOM_PREFIX}:${code}:discardedCards`;
     }
 
+    private generateAttemptingReconnectKey(code: string) {
+        return `${ROOM_PREFIX}:${code}:attemptingReconnect`;
+    }
+
     private generateRandomIdx(): string {
         return Math.floor(Math.random() * TOTAL_CARDS).toString();
     }
@@ -528,6 +532,19 @@ export class GameRoomPersistence {
         await redis.hdel(key, 'phase');
 
         this.logger.debug(`Cleared game phase for room [roomCode=${roomCode}]`);
+    }
+
+    public async setAttemptingReconnect(roomCode: string, value: boolean): Promise<void> {
+        const key = this.generateAttemptingReconnectKey(roomCode);
+
+        await redis.set(key, value.toString());
+    }
+
+    public async getAttemptingReconnect(roomCode: string): Promise<boolean> {
+        const key = this.generateAttemptingReconnectKey(roomCode);
+
+        const value = await redis.get(key);
+        return value === 'true';
     }
 }
 

@@ -1,10 +1,10 @@
 import React from 'react';
 import { Paper, Text, Stack, Alert, Badge, Group, Button } from '@mantine/core';
-import { IconTrophy, IconX, IconCheck, IconStar } from '@tabler/icons-react';
+import { IconTrophy, IconX, IconCheck, IconStar, IconAlertTriangle } from '@tabler/icons-react';
 import CardGrid from '../../../card_grid/card_grid';
 
 interface GameEndPhaseProps {
-    result: 'win' | 'loss';
+    result: 'win' | 'loss' | 'inconclusive';
     secretCardId: string;
     deck: any;
     discardedCards: string[];
@@ -22,6 +22,7 @@ const GameEndPhase: React.FC<GameEndPhaseProps> = ({
 }) => {
     console.log('GameEndPhase: Props received:', { result, secretCardId, deck, discardedCards });
     const isVictory = result === 'win';
+    const isInconclusive = result === 'inconclusive';
     console.log('GameEndPhase: isVictory:', isVictory);
     const secretCard = deck?.cards.find((card: any) => card.id === secretCardId);
     console.log('GameEndPhase: secretCard found:', secretCard);
@@ -31,13 +32,31 @@ const GameEndPhase: React.FC<GameEndPhaseProps> = ({
     return (
         <Stack gap="md">
             <Alert
-                icon={isVictory ? <IconTrophy size="1rem" /> : <IconX size="1rem" />}
-                title={isVictory ? '¡Victoria!' : 'Derrota'}
-                color={isVictory ? 'green' : 'red'}
+                icon={
+                    isVictory ? <IconTrophy size="1rem" /> :
+                    isInconclusive ? <IconAlertTriangle size="1rem" /> :
+                    <IconX size="1rem" />
+                }
+                title={
+                    isVictory
+                        ? '¡Victoria!'
+                        : isInconclusive
+                        ? 'Partida inconclusa'
+                        : 'Derrota'
+                }
+                color={
+                    isVictory
+                        ? 'green'
+                        : isInconclusive
+                        ? 'yellow'
+                        : 'red'
+                }
             >
                 <Text size="sm">
                     {isVictory
                         ? '¡Felicitaciones! Han logrado descartar todas las cartas incorrectas.'
+                        : isInconclusive
+                        ? 'La partida terminó de forma anticipada debido a desconexiones o abandono. No hay resultado final.'
                         : 'La carta secreta no fue adivinada. Mejor suerte la próxima vez.'}
                 </Text>
             </Alert>
@@ -48,8 +67,15 @@ const GameEndPhase: React.FC<GameEndPhaseProps> = ({
                         <Text fw={700} size="md">
                             Fin del juego
                         </Text>
-                        <Badge color={isVictory ? 'green' : 'red'} size="lg">
-                            {isVictory ? 'Victoria' : 'Derrota'}
+                        <Badge color={
+                            isVictory ? 'green' :
+                            isInconclusive ? 'yellow' : 'red'
+                        } size="lg">
+                            {isVictory
+                                ? 'Victoria'
+                                : isInconclusive
+                                ? 'Inconclusa'
+                                : 'Derrota'}
                         </Badge>
                     </Group>
                 </Stack>
@@ -141,7 +167,13 @@ const GameEndPhase: React.FC<GameEndPhaseProps> = ({
                         <strong>Cartas restantes:</strong> {remainingCards.length}
                     </Text>
                     <Text size="sm">
-                        <strong>Resultado:</strong> {isVictory ? 'Victoria' : 'Derrota'}
+                        <strong>Resultado:</strong> {
+                            isVictory
+                                ? 'Victoria'
+                                : isInconclusive
+                                ? 'Inconclusa'
+                                : 'Derrota'
+                        }
                     </Text>
                 </Stack>
             </Paper>

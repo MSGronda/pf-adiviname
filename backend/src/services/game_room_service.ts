@@ -226,6 +226,14 @@ export class GameRoomService {
     public async clearGamePhase(roomCode: string): Promise<void> {
         await gameRoomPersistence.clearGamePhase(roomCode);
     }
+
+    public async setAttemptingReconnect(roomCode: string, value: boolean): Promise<void> {
+        await gameRoomPersistence.setAttemptingReconnect(roomCode, value);
+    }
+
+    public async getAttemptingReconnect(roomCode: string): Promise<boolean> {
+        return gameRoomPersistence.getAttemptingReconnect(roomCode);
+    }
 }
 
 export const gameRoomService = new GameRoomService();

@@ -12,6 +12,10 @@ export class Room {
     code: string;
     private io: SocketIOServer;
     private timerInterval: NodeJS.Timeout | null = null;
+
+    // used for incompatible player state (no GM or only 1 player)
+    private reconnectionTimeout: NodeJS.Timeout | null = null;
+
     private gameMasterSocketId: string | null = null;
     private logger = logger.child({ label: this.constructor.name });
 
@@ -292,9 +296,13 @@ export class Room {
         }
     }
 
-    async isEmpty() {
+    async getPlayerCount() {
         const sockets = await this.io.in(this.code).fetchSockets();
-        return sockets.length === 0;
+        return sockets.length;
+    }
+
+    async isEmpty() {
+        return await this.getPlayerCount() === 0;
     }
 
     async startGame() {
@@ -422,7 +430,8 @@ export class Room {
         this.broadcast(WSEvents.DISCUSSION_TIME, { timeLeft });
 
         this.timerInterval = setInterval(() => {
-            timeLeft--;
+           timeLeft--;
+            
             this.logger.debug('Broadcasting DISCUSSION_TIME update', {
                 timeLeft,
                 roomCode: this.code,
@@ -452,14 +461,14 @@ export class Room {
         this.logger.debug('Broadcasting initial VOTING_TIME', { timeLeft, roomCode: this.code });
         this.broadcast(WSEvents.VOTING_TIME, { timeLeft });
 
-        this.timerInterval = setInterval(async () => {
+        this.timerInterval = setInterval(async () => {            
             timeLeft--;
             this.logger.debug('Broadcasting VOTING_TIME update', { timeLeft, roomCode: this.code });
 
             // Only send the timer update, not the full game state
             this.broadcast(WSEvents.VOTING_TIME, { timeLeft });
 
-            if (timeLeft <= 0) {
+            if ( timeLeft <= 0) {
                 this.logger.info('Voting timer finished, ending voting phase', {
                     roomCode: this.code,
                 });
@@ -720,5 +729,113 @@ export class Room {
 
         this.broadcast(WSEvents.NEW_GAME_STARTED, {});
         this.broadcast(WSEvents.LOBBY_STATE, await this.getLobbyState());
+    }
+
+    async startReconnectionTimer(reason: string) {
+
+        const active = await gameRoomService.getAttemptingReconnect(this.code);
+        
+        if (active) {
+            this.logger.info('Already in reconnection timer, ignoring additional request', { roomCode: this.code });
+            return;
+        }
+        
+        await gameRoomService.setAttemptingReconnect(this.code, true);
+
+        // Broadcast reconnectin attempt event
+        let timeLeft = 10;
+        this.broadcast(WSEvents.ATTEMPTING_RECONNECT, { timeLeft, reason });
+
+        this.reconnectionTimeout = setInterval(async () => {
+            timeLeft--;
+
+            this.broadcast(WSEvents.ATTEMPTING_RECONNECT, { timeLeft, reason });
+
+            if (timeLeft <= 0) {
+                this.logger.info('Pause timeout reached, ending game', { roomCode: this.code });
+                if (this.reconnectionTimeout) {
+                    clearInterval(this.reconnectionTimeout);
+                    this.reconnectionTimeout = null;
+                }
+                this.clearTimerInterval();
+                this.endGameDoToInactivity();
+            }
+            
+        }, 1000);
+    }
+
+    async endReconnectionTimer() {
+        this.logger.info('Resuming game', { roomCode: this.code });
+    
+        if (this.reconnectionTimeout) {
+            clearTimeout(this.reconnectionTimeout);
+            this.reconnectionTimeout = null;
+        }
+
+        await gameRoomService.setAttemptingReconnect(this.code, false);
+        
+        // Broadcast resume event
+        this.broadcast(WSEvents.RECONNECT_SUCCESS, {});
+    }
+
+    async endGameDoToInactivity() {
+        await gameRoomService.setRoomPhase(this.code, GamePhase.GameEnded);
+
+        const [discardedCards, secretCard, deckId] = await Promise.all([
+            gameRoomService.getDiscardedCards(this.code),
+            gameRoomService.getSecretCardId(this.code),
+            gameRoomService.getDeckId(this.code),
+        ]);
+
+        if (!secretCard) {
+            this.logger.error('No secret card found in checkVictory, this should not happen', {
+                roomCode: this.code,
+            });
+            return;
+        }
+
+        // Get deck information
+        let deck = null;
+        if (deckId) {
+            const rawDeck = await DeckService.getDeck(deckId);
+            if (rawDeck) {
+                // Transform cards from strings to objects with id and text
+                const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
+                    id: index.toString(),
+                    text: cardText,
+                    voteCount: 0,
+                    voters: null,
+                    isDiscarded: discardedCards.includes(index.toString()),
+                }));
+
+                deck = {
+                    ...rawDeck,
+                    cards: transformedCards,
+                };
+            }
+        }
+
+        const result = 'inconclusive';
+
+        this.logger.info('Broadcasting GAME_ENDED (checkVictory)', {
+            result,
+            secretCardId: secretCard,
+            deck: deck ? { id: deck.id, title: deck.title, cardsCount: deck.cards.length } : null,
+            discardedCards,
+            roomCode: this.code,
+        });
+        this.broadcast(WSEvents.GAME_ENDED, {
+            result,
+            secretCardId: secretCard,
+            deck,
+            discardedCards,
+        });
+    }
+
+    async isGameMasterConnected(): Promise<boolean> {
+        if (!this.gameMasterSocketId) return false;
+
+        const sockets = await this.io.in(this.code).fetchSockets();
+        return sockets.some(s => s.id === this.gameMasterSocketId);
     }
 }

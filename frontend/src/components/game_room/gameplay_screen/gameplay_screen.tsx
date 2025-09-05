@@ -12,7 +12,7 @@ import {
     Alert,
     Notification,
 } from '@mantine/core';
-import { IconUsers, IconX, IconInfoCircle } from '@tabler/icons-react';
+import { IconUsers, IconX, IconInfoCircle, IconAlertTriangle } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { GamePhases } from '../../../types';
 import type { GameState } from '../../../hooks/useGameState';
@@ -72,6 +72,11 @@ const GameplayScreen: React.FC<gameplayProps> = ({
     const [notifications, setNotifications] = useState<
         Array<{ id: string; message: string; type: 'info' | 'warning' }>
     >([]);
+    const [reconnectInfo, setReconnectInfo] = useState<{
+        timeLeft: number;
+        reason: string;
+        visible: boolean;
+    }>({ timeLeft: 0, reason: '', visible: false });
 
     console.log(
         'GameplayScreen: Modal state - showPlayersModal:',
@@ -232,6 +237,31 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         };
     }, [socket, isLeavingGame, navigate]);
 
+    // --- SOCKET EVENTS FOR RECONNECT ---
+    React.useEffect(() => {
+        if (!socket) return;
+
+        const handleAttemptingReconnect = (data: { timeLeft: number; reason: string }) => {
+            setReconnectInfo({
+                timeLeft: data.timeLeft,
+                reason: data.reason,
+                visible: true,
+            });
+        };
+
+        const handleReconnectSuccess = () => {
+            setReconnectInfo(info => ({ ...info, visible: false }));
+        };
+
+        socket.on(WSEvents.ATTEMPTING_RECONNECT, handleAttemptingReconnect);
+        socket.on(WSEvents.RECONNECT_SUCCESS, handleReconnectSuccess);
+
+        return () => {
+            socket.off(WSEvents.ATTEMPTING_RECONNECT, handleAttemptingReconnect);
+            socket.off(WSEvents.RECONNECT_SUCCESS, handleReconnectSuccess);
+        };
+    }, [socket]);
+
     const renderPhaseContent = () => {
         switch (gameState.phase) {
             case GamePhases.WaitingForHint:
@@ -345,6 +375,30 @@ const GameplayScreen: React.FC<gameplayProps> = ({
     console.log('GameplayScreen: About to render modal with showPlayersModal:', showPlayersModal);
     return (
         <Box p="md" h="100vh">
+            {/* --- RECONNECT NOTIFICATION BANNER --- */}
+            {reconnectInfo.visible && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        width: '100vw',
+                        zIndex: 2000,
+                        background: '#fffbe6',
+                        borderBottom: '2px solid #ffe066',
+                        padding: '16px 0',
+                        textAlign: 'center',
+                    }}
+                >
+                    <Group justify="center" gap="sm">
+                        <IconAlertTriangle color="#f59f00" />
+                        <Text fw={600} c="orange">
+                            {reconnectInfo.reason} &mdash; Esperando reconexión... ({reconnectInfo.timeLeft}s)
+                        </Text>
+                    </Group>
+                </div>
+            )}
+
             {/* Notifications */}
             <div
                 style={{
