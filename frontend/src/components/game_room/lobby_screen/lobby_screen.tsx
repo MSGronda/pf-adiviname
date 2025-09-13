@@ -4,6 +4,7 @@ import { useState } from 'react';
 import SimpleHeader from '../../simple_header/simple_header';
 import LobbyUserList from '../../user_lobby_item/lobby_user_list';
 import { type LobbyUser } from '../../user_lobby_item/user_lobby_item';
+import Chat from '../chat/chat';
 import styles from './lobby_screen.module.css';
 
 interface LobbyProps {
@@ -59,6 +60,8 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame }) => {
                 </div>
                 <div className={styles.main_section}>
                     <div className={styles.info}>
+                        <Chat nickname={currentUser?.nickname || 'Anónimo'} />
+
                         <LobbyUserList users={users} />
 
                         <Card className={styles.instructions} radius="lg">

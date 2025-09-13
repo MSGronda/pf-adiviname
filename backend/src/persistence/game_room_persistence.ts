@@ -47,6 +47,10 @@ export class GameRoomPersistence {
         return `${ROOM_PREFIX}:${code}:attemptingReconnect`;
     }
 
+    private generateChatKey(code: string) {
+        return `${ROOM_PREFIX}:${code}:chat`;
+    }
+
     private generateRandomIdx(): string {
         return Math.floor(Math.random() * TOTAL_CARDS).toString();
     }
@@ -532,6 +536,44 @@ export class GameRoomPersistence {
         await redis.hdel(key, 'phase');
 
         this.logger.debug(`Cleared game phase for room [roomCode=${roomCode}]`);
+    }
+
+    public async pushChatMessage(
+        roomCode: string,
+        message: { nickname: string; senderSocketId?: string; text: string; timestamp: number }
+    ): Promise<void> {
+        const key = this.generateChatKey(roomCode);
+
+        await redis.rpush(key, JSON.stringify(message));
+
+        await redis.ltrim(key, -200, -1); // Limitar hasta 200 mensajes
+    }
+    public async getChatMessages(
+        roomCode: string
+    ): Promise<
+        Array<{ nickname: string; senderSocketId?: string; text: string; timestamp: number }>
+    > {
+        const key = this.generateChatKey(roomCode);
+        const raw = await redis.lrange(key, 0, -1);
+        return raw
+            .map(r => {
+                try {
+                    return JSON.parse(r);
+                } catch {
+                    return null;
+                }
+            })
+            .filter(Boolean) as Array<{
+            nickname: string;
+            senderSocketId?: string;
+            text: string;
+            timestamp: number;
+        }>;
+    }
+
+    public async clearChatMessages(roomCode: string): Promise<void> {
+        const key = this.generateChatKey(roomCode);
+        await redis.del(key);
     }
 
     public async setAttemptingReconnect(roomCode: string, value: boolean): Promise<void> {

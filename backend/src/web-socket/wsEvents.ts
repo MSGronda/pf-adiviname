@@ -35,4 +35,8 @@ export const WSEvents = {
     GAME_ERROR: 'game_error',
     ATTEMPTING_RECONNECT: 'attempting_reconnect',
     RECONNECT_SUCCESS: 'reconnect_success',
+    CHAT_MESSAGE: 'chat_message', // Client => Server to post a message
+    CHAT_MESSAGE_BROADCAST: 'chat_message_broadcast', // Server => Client broadcasted message
+    CHAT_HISTORY: 'chat_history', // Server => Client initial history on join/reconnect
+    GET_CHAT_HISTORY: 'get_chat_history', // Client => Server request chat history on demand
 };

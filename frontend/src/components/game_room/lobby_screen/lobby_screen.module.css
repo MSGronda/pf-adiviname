@@ -4,11 +4,11 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    background-color: #FFE9E4;
+    background-color: #ffe9e4;
     padding: 2rem 0;
     gap: 2rem;
     overflow-y: auto;
-    box-sizing: border-box; 
+    box-sizing: border-box;
 }
 
 .texts {
@@ -75,7 +75,7 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-evenly;
-    width: 100%;
+    width: 80%;
     height: auto;
     z-index: 1;
 }
@@ -91,7 +91,7 @@
 }
 
 .start_button {
-    background-color: #DC4925 !important;
+    background-color: #dc4925 !important;
     outline: none !important;
     box-shadow: none !important;
 }

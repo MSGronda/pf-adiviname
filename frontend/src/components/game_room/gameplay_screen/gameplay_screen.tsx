@@ -1,32 +1,21 @@
+import { Alert, Box, Button, Flex, Group, Notification, Paper, Stack, Text } from '@mantine/core';
+import { IconAlertTriangle, IconInfoCircle, IconUsers, IconX } from '@tabler/icons-react';
 import React, { useState } from 'react';
-import {
-    Stack,
-    Text,
-    Paper,
-    Box,
-    Flex,
-    Button,
-    Progress,
-    Group,
-    Modal,
-    Alert,
-    Notification,
-} from '@mantine/core';
-import { IconUsers, IconX, IconInfoCircle, IconAlertTriangle } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
-import { GamePhases } from '../../../types';
 import type { GameState } from '../../../hooks/useGameState';
-import HintSelectionPhase from './phases/hint_selection_phase';
-import DiscussionPhase from './phases/discussion_phase';
-import VotingPhase from './phases/voting_phase';
-import RoundResultsPhase from './phases/round_results_phase';
-import GameEndPhase from './phases/game_end_phase';
-import WaitingForHintPhase from './phases/waiting_for_hint_phase';
-import TransitionPhase from './phases/transition_phase';
-import Timer from './timer/timer';
+import { UserService } from '../../../services/user_service';
+import { GamePhases } from '../../../types';
 import { useSocket } from '../../../web_sockets/socketProvider';
 import { WSEvents } from '../../../web_sockets/WSEvents';
-import { UserService } from '../../../services/user_service';
+import Chat from '../chat/chat';
+import DiscussionPhase from './phases/discussion_phase';
+import GameEndPhase from './phases/game_end_phase';
+import HintSelectionPhase from './phases/hint_selection_phase';
+import RoundResultsPhase from './phases/round_results_phase';
+import TransitionPhase from './phases/transition_phase';
+import VotingPhase from './phases/voting_phase';
+import WaitingForHintPhase from './phases/waiting_for_hint_phase';
+import Timer from './timer/timer';
 
 interface gameplayProps {
     nickname: string;
@@ -63,6 +52,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         gameState.timeLeft
     );
 
+    console.log(`NICKNAME: ${nickname}`)
     const socket = useSocket();
     const navigate = useNavigate();
     const [showPlayersModal, setShowPlayersModal] = useState(false);
@@ -393,7 +383,8 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                     <Group justify="center" gap="sm">
                         <IconAlertTriangle color="#f59f00" />
                         <Text fw={600} c="orange">
-                            {reconnectInfo.reason} &mdash; Esperando reconexión... ({reconnectInfo.timeLeft}s)
+                            {reconnectInfo.reason} &mdash; Esperando reconexión... (
+                            {reconnectInfo.timeLeft}s)
                         </Text>
                     </Group>
                 </div>
@@ -435,7 +426,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
 
             <Flex gap="md" h="100vh">
                 {/* LEFT COLUMN */}
-                <Flex w={300} direction="column" justify="space-between" p="md" bg="#ffece8">
+                <Flex w={350} direction="column" justify="space-between" p="md" bg="#ffece8">
                     {/* Top section */}
                     <Stack gap="md">
                         {/* RONDA */}
@@ -457,6 +448,8 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                             <Timer seconds={gameState.timeLeft} phase={gameState.phase} />
                         )}
                     </Stack>
+
+                    <Chat nickname={nickname} />
 
                     {/* Bottom section */}
                     <Stack>

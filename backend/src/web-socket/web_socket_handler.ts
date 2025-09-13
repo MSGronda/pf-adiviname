@@ -70,6 +70,25 @@ export class WebSocketHandler {
             await this.handleLeaveGame(socket);
         });
 
+        socket.on(WSEvents.CHAT_MESSAGE, async ({ text }) => {
+            this.logger.debug(`CHAT_MESSAGE received [socketId=${socket.id}]`);
+            await this.handleChatMessage(socket, text);
+        });
+
+        socket.on(WSEvents.GET_CHAT_HISTORY, async () => {
+            const room = this.socketToRoom.get(socket.id);
+            if (!room) {
+                return;
+            }
+
+            try {
+                const chatHistory = await gameRoomService.getChatMessages(room.code);
+                socket.emit(WSEvents.CHAT_HISTORY, { messages: chatHistory });
+            } catch (err) {
+                this.logger.warn('Failed to load chat history on demand', { roomCode: room.code });
+            }
+        });
+
         socket.on('disconnect', () => {
             this.logger.info(`Client disconnected [socketId=${socket.id}]`);
             this.handleDisconnect(socket);
@@ -110,6 +129,13 @@ export class WebSocketHandler {
             // Send to specific socket that he joined
             socket.emit(WSEvents.JOINED, { roomCode });
             socket.emit(WSEvents.LOBBY_STATE, await room.getLobbyState());
+
+            try {
+                const chatHistory = await gameRoomService.getChatMessages(roomCode);
+                socket.emit(WSEvents.CHAT_HISTORY, { messages: chatHistory });
+            } catch (err) {
+                this.logger.warn('Failed to load chat history on join', { roomCode });
+            }
 
             // Notify rest of users that another joined
             room.broadcast(
@@ -229,6 +255,13 @@ export class WebSocketHandler {
 
         socket.emit(WSEvents.RECONNECTED, { roomCode });
         await room.sendReconnectionData(socket, nickname);
+
+        try {
+            const chatHistory = await gameRoomService.getChatMessages(room.code);
+            socket.emit(WSEvents.CHAT_HISTORY, { messages: chatHistory });
+        } catch (err) {
+            this.logger.warn('Failed to load chat history on reconnect', { roomCode });
+        }
 
         room.broadcast(WSEvents.USER_JOINED, { nickname, socketId: socket.id, isAdmin }, socket);
     }
@@ -496,7 +529,6 @@ export class WebSocketHandler {
             if (playerCount === 1 || (playerCount > 1 && isGameMaster)) {
                 // End game immediately
                 await room.endGameDoToInactivity();
-
             }
 
             // If room is empty, clean it up
@@ -598,6 +630,32 @@ export class WebSocketHandler {
             await gameRoomService.clearSocketBinding(sessionId);
             await gameRoomService.removePlayerFromRoom(room.code, sessionId);
             this.logger.debug(`Removed player from Redis [sessionId=${sessionId}]`);
+        }
+    }
+
+    private async handleChatMessage(socket: Socket, text: string) {
+        const room = this.socketToRoom.get(socket.id);
+        if (!room) {
+            return;
+        }
+
+        const sessionId = socket.data.sessionId;
+        const session = await gameRoomService.getSession(sessionId);
+        const nickname = session?.nickname || 'Unknown';
+
+        try {
+            await gameRoomService.pushChatMessage(room.code, nickname, socket.id, text);
+
+            const messagePayload = {
+                nickname: nickname,
+                senderSocketId: socket.id,
+                text: text.length > 500 ? text.substring(0, 500) : text,
+                timestamp: Date.now(),
+            };
+
+            room.broadcast(WSEvents.CHAT_MESSAGE_BROADCAST, messagePayload, socket);
+        } catch (error) {
+            this.logger.error('Error handling chat message', { error, roomCode: room.code });
         }
     }
 }

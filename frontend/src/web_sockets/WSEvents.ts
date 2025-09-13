@@ -35,4 +35,9 @@ export const WSEvents = {
     GAME_ERROR: 'game_error',
     ATTEMPTING_RECONNECT: 'attempting_reconnect',
     RECONNECT_SUCCESS: 'reconnect_success',
+    // Chat
+    CHAT_MESSAGE: 'chat_message',
+    CHAT_MESSAGE_BROADCAST: 'chat_message_broadcast',
+    CHAT_HISTORY: 'chat_history',
+    GET_CHAT_HISTORY: 'get_chat_history',
 };

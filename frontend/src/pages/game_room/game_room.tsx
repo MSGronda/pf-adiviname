@@ -122,9 +122,9 @@ const GameRoom: React.FC = () => {
 
             // Set current user's nickname
             const currentUser = processed.find(
-                (p: { nickname: string; isAdmin: boolean; isPlayer: boolean; socketId: string }) =>
-                    p.isPlayer
+                (p: { nickname: string; isAdmin: boolean; isPlayer: boolean; socketId: string }) => p.isPlayer
             );
+            
             if (currentUser) {
                 setNickname(currentUser.nickname);
             }

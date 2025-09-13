@@ -234,6 +234,35 @@ export class GameRoomService {
     public async getAttemptingReconnect(roomCode: string): Promise<boolean> {
         return gameRoomPersistence.getAttemptingReconnect(roomCode);
     }
+
+    public async pushChatMessage(
+        roomCode: string,
+        nickname: string,
+        senderSocketId: string,
+        text: string
+    ): Promise<void> {
+        const MAX_LENGTH = 500;
+        const trimmed = text.length > MAX_LENGTH ? text.substring(0, MAX_LENGTH) : text;
+        const payload = {
+            nickname: nickname,
+            senderSocketId: senderSocketId,
+            text: trimmed,
+            timestamp: Date.now(),
+        };
+        await gameRoomPersistence.pushChatMessage(roomCode, payload);
+    }
+
+    public async getChatMessages(
+        roomCode: string
+    ): Promise<
+        Array<{ nickname: string; senderSocketId?: string; text: string; timestamp: number }>
+    > {
+        return gameRoomPersistence.getChatMessages(roomCode);
+    }
+
+    public async clearChatMessages(roomCode: string): Promise<void> {
+        await gameRoomPersistence.clearChatMessages(roomCode);
+    }
 }
 
 export const gameRoomService = new GameRoomService();
