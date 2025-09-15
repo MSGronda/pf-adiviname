@@ -22,6 +22,7 @@ export class PostgresDatabaseManager {
             max: Environment.postgres.maxClients,
             idleTimeoutMillis: Environment.postgres.idleTimeoutMillis,
             connectionTimeoutMillis: Environment.postgres.connectionTimeoutMillis,
+            // ssl: { rejectUnauthorized: false } // For RDS connection
         });
 
         // TODO: mejorar esto

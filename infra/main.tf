@@ -145,22 +145,23 @@ resource "aws_s3_bucket_website_configuration" "frontend" {
   error_document { key = "index.html" }
 }
 
-resource "aws_s3_bucket_policy" "frontend_public_read" {
-  bucket = aws_s3_bucket.frontend.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Principal = "*"
-        Action = [
-          "s3:GetObject"
-        ]
-        Resource = "${aws_s3_bucket.frontend.arn}/*"
-      }
-    ]
-  })
-}
+// Learner lab does not allow to attach policy, do it manually
+# resource "aws_s3_bucket_policy" "frontend_public_read" {
+#   bucket = aws_s3_bucket.frontend.id
+#   policy = jsonencode({
+#     Version = "2012-10-17"
+#     Statement = [
+#       {
+#         Effect = "Allow"
+#         Principal = "*"
+#         Action = [
+#           "s3:GetObject"
+#         ]
+#         Resource = "${aws_s3_bucket.frontend.arn}/*"
+#       }
+#     ]
+#   })
+# }
 
 ########################
 # Redis
@@ -224,7 +225,7 @@ resource "aws_lb_target_group" "backend" {
   target_type = "ip" # <-- required for awsvpc/Fargate
 
   health_check {
-    path                = "/api/environment"
+    path                = "/health"
     interval            = 30
     timeout             = 5
     healthy_threshold   = 2
@@ -247,21 +248,22 @@ resource "aws_lb_listener" "http" {
 # Internal Secrets (Terraform managed)
 ########################
 resource "aws_secretsmanager_secret" "internal_secrets" {
-  name = "adiviname-internal-secrets-v2"
+  name = "adiviname-internal-secrets-v5"
 }
 
 resource "aws_secretsmanager_secret_version" "internal_secrets" {
-  secret_id     = aws_secretsmanager_secret.internal_secrets.id
+  secret_id = aws_secretsmanager_secret.internal_secrets.id
   secret_string = jsonencode({
-    PORT         = "3000"
-    BACKEND_URL  = aws_lb.backend.dns_name
-    CLIENT_URL   = aws_s3_bucket_website_configuration.frontend.website_endpoint
-    PG_HOST      = aws_db_instance.postgres.address
-    PG_PORT      = "5432"
-    PG_DB_NAME   = aws_db_instance.postgres.db_name
-    PG_USER      = aws_db_instance.postgres.username
-    PG_PASSWORD  = random_password.db_password.result
-    REDIS_PORT   = "6379"
+    PORT        = "3000"
+    BACKEND_URL = "http://${aws_lb.backend.dns_name}"
+    CLIENT_URL  = "http://${aws_s3_bucket_website_configuration.frontend.website_endpoint}"
+    PG_HOST     = aws_db_instance.postgres.address
+    PG_PORT     = "5432"
+    PG_DB_NAME  = aws_db_instance.postgres.db_name
+    PG_USER     = aws_db_instance.postgres.username
+    PG_PASSWORD = random_password.db_password.result
+    REDIS_HOST = aws_elasticache_cluster.redis.cache_nodes[0].address
+    REDIS_PORT  = "6379"
     # add other internal secrets as needed
   })
 }
@@ -271,7 +273,15 @@ resource "aws_secretsmanager_secret_version" "internal_secrets" {
 ########################
 # Reference existing secrets by ARN or name
 data "aws_secretsmanager_secret" "external_secrets" {
-  name = "adiviname-external-secrets-v2"
+  name = "adiviname-external-secrets-v5"
+}
+
+########################
+# CloudWatch Logs
+########################
+resource "aws_cloudwatch_log_group" "backend" {
+  name              = "/ecs/adiviname-backend"
+  retention_in_days = 7
 }
 
 ########################
@@ -297,58 +307,70 @@ resource "aws_ecs_task_definition" "backend" {
         hostPort      = 3000,
         protocol      = "tcp"
       }]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.backend.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "ecs"
+        }
+      }
       secrets = [
         {
           name      = "PORT"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:PORT::"
         },
         {
           name      = "BACKEND_URL"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:BACKEND_URL::"
         },
         {
           name      = "CLIENT_URL"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:CLIENT_URL::"
         },
         {
           name      = "PG_HOST"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:PG_HOST::"
         },
         {
           name      = "PG_PORT"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:PG_PORT::"
         },
         {
           name      = "PG_DB_NAME"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:PG_DB_NAME::"
         },
         {
           name      = "PG_USER"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:PG_USER::"
         },
         {
           name      = "PG_PASSWORD"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:PG_PASSWORD::"
+        },
+        {
+          name      = "REDIS_HOST"
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:REDIS_HOST::"
         },
         {
           name      = "REDIS_PORT"
-          valueFrom = aws_secretsmanager_secret.internal_secrets.arn
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:REDIS_PORT::"
         },
         {
           name      = "GOOGLE_CLIENT_ID"
-          valueFrom = data.aws_secretsmanager_secret.external_secrets.arn
+          valueFrom = "${data.aws_secretsmanager_secret.external_secrets.arn}:GOOGLE_CLIENT_ID::"
         },
         {
           name      = "GOOGLE_CLIENT_SECRET"
-          valueFrom = data.aws_secretsmanager_secret.external_secrets.arn
+          valueFrom = "${data.aws_secretsmanager_secret.external_secrets.arn}:GOOGLE_CLIENT_SECRET::"
         },
         {
           name      = "JWT_SECRET"
-          valueFrom = data.aws_secretsmanager_secret.external_secrets.arn
+          valueFrom = "${data.aws_secretsmanager_secret.external_secrets.arn}:JWT_SECRET::"
         },
         {
           name      = "GEMINI_API_KEY"
-          valueFrom = data.aws_secretsmanager_secret.external_secrets.arn
+          valueFrom = "${data.aws_secretsmanager_secret.external_secrets.arn}:GEMINI_API_KEY::"
         }
       ]
     }

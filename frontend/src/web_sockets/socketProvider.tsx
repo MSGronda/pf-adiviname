@@ -1,5 +1,5 @@
 // src/ws/SocketProvider.tsx
-import React, { createContext, useContext, useEffect } from 'react';
+import React, { createContext, useContext } from 'react';
 import { socket } from './socket';
 
 const SocketContext = createContext(socket);

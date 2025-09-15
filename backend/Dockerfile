@@ -6,4 +6,7 @@ COPY package*.json ./
 RUN npm install --production
 COPY . .
 
-CMD ["node", "dist/index.js"]
+COPY src/database/schema.sql ./dist/database/schema.sql
+# Npm run build only compiles ts to js, it doesn't pass the .sql file
+
+CMD ["node", "dist/server.js"]
