@@ -48,6 +48,8 @@
     border-radius: 5px;
     background-color: white;
     transition: all 0.3s ease;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 .input:focus {
     outline: none;
@@ -66,4 +68,8 @@
 
 .send_button:disabled {
     opacity: 0.6;
+}
+
+.input_row {
+    width: 100%;
 }

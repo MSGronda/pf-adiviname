@@ -126,7 +126,7 @@ const Chat: React.FC<ChatProps> = ({ nickname }) => {
                 </Stack>
             </ScrollArea>
 
-            <Group gap="sm" align="center">
+            <Group gap="sm" align="center" wrap="nowrap" className={styles.input_row}>
                 <input
                     className={styles.input}
                     placeholder="Escribe un mensaje..."

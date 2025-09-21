@@ -1,4 +1,4 @@
-import { Card, Text, Stack } from '@mantine/core';
+import { Card, Stack, Text } from '@mantine/core';
 import type { LobbyUser } from './user_lobby_item';
 import UserLobbyItem from './user_lobby_item';
 
