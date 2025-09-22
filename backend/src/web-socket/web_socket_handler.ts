@@ -525,8 +525,10 @@ export class WebSocketHandler {
             // check if GM left or only one player left
             const playerCount = await room.getPlayerCount();
             const isGameMaster = await room.isGameMaster(socket);
+            const state = await gameRoomService.getRoomState(room.code);
+            const phase = await gameRoomService.getRoomPhase(room.code);
 
-            if (playerCount === 1 || (playerCount > 1 && isGameMaster)) {
+            if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount === 1 || (playerCount > 1 && isGameMaster)) {
                 // End game immediately
                 await room.endGameDoToInactivity();
             }
@@ -582,10 +584,12 @@ export class WebSocketHandler {
 
         const playerCount = await room.getPlayerCount();
         const isGameMaster = await room.isGameMaster(socket);
+        const state = await gameRoomService.getRoomState(room.code);
+        const phase = await gameRoomService.getRoomPhase(room.code);
 
-        if (playerCount === 1) {
+        if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount === 1) {
             await room.startReconnectionTimer('No hay suficientes jugadores conectados');
-        } else if (playerCount > 1 && isGameMaster) {
+        } else if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount > 1 && isGameMaster) {
             await room.startReconnectionTimer('El Game Master se ha desconectado');
         }
 
