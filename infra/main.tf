@@ -72,6 +72,12 @@ resource "aws_security_group" "alb_sg" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
   egress {
     from_port   = 0
     to_port     = 0
@@ -128,40 +134,118 @@ resource "aws_security_group" "redis_sg" {
   }
 }
 
+resource "aws_security_group" "frontend_sg" {
+  vpc_id = aws_vpc.main.id
+
+  ingress {
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb_sg.id]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+
 ########################
-# S3 Frontend
+# Certificate
 ########################
-resource "random_id" "bucket_suffix" {
-  byte_length = 4
+data "aws_acm_certificate" "adiviname" {
+  domain   = "adiviname.cloud"
+  statuses = ["ISSUED"]
+  most_recent = true
 }
 
-resource "aws_s3_bucket" "frontend" {
-  bucket = "adiviname-frontend-${random_id.bucket_suffix.hex}"
+
+########################
+# Frontend
+########################
+
+
+resource "aws_cloudwatch_log_group" "frontend" {
+  name              = "/ecs/adiviname-frontend"
+  retention_in_days = 7
 }
 
-resource "aws_s3_bucket_website_configuration" "frontend" {
-  bucket = aws_s3_bucket.frontend.bucket
-  index_document { suffix = "index.html" }
-  error_document { key = "index.html" }
+resource "aws_lb_target_group" "frontend" {
+  name        = "adiviname-frontend-tg"
+  port        = 80
+  protocol    = "HTTP"
+  vpc_id      = aws_vpc.main.id
+  target_type = "ip"
+
+  health_check {
+    path                = "/"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
 }
 
-// Learner lab does not allow to attach policy, do it manually
-# resource "aws_s3_bucket_policy" "frontend_public_read" {
-#   bucket = aws_s3_bucket.frontend.id
-#   policy = jsonencode({
-#     Version = "2012-10-17"
-#     Statement = [
-#       {
-#         Effect = "Allow"
-#         Principal = "*"
-#         Action = [
-#           "s3:GetObject"
-#         ]
-#         Resource = "${aws_s3_bucket.frontend.arn}/*"
-#       }
-#     ]
-#   })
-# }
+resource "aws_ecs_task_definition" "frontend" {
+  family                   = "adiviname-frontend"
+  network_mode             = "awsvpc"
+  requires_compatibilities = ["FARGATE"]
+  cpu                      = "256"
+  memory                   = "512"
+
+  execution_role_arn = "arn:aws:iam::490590770798:role/LabRole"
+  task_role_arn      = "arn:aws:iam::490590770798:role/LabRole"
+
+  container_definitions = jsonencode([
+    {
+      name  = "frontend"
+      image = "490590770798.dkr.ecr.us-east-1.amazonaws.com/adiviname-frontend:latest"
+      portMappings = [{
+        containerPort = 80,
+        hostPort      = 80,
+        protocol      = "tcp"
+      }]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.frontend.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "ecs"
+        }
+      }
+      environment = [
+        { name = "STATIC_BACKEND_URL", value = "https://api.adiviname.cloud" }
+      ]
+      # If you prefer to pull secrets from Secrets Manager, you can use `secrets` block like in backend
+    }
+  ])
+}
+
+resource "aws_ecs_service" "frontend" {
+  name            = "adiviname-frontend-service"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.frontend.arn
+  desired_count   = 1
+  launch_type     = "FARGATE"
+
+  network_configuration {
+    subnets          = [aws_subnet.public.id, aws_subnet.public2.id] # public so tasks get public IPs
+    security_groups  = [aws_security_group.frontend_sg.id] # create frontend_sg ideally — see note below
+    assign_public_ip = true
+  }
+
+  load_balancer {
+    target_group_arn = aws_lb_target_group.frontend.arn
+    container_name   = "frontend"
+    container_port   = 80
+  }
+
+  depends_on = [aws_lb_listener.https]
+}
+
+
 
 ########################
 # Redis
@@ -239,24 +323,74 @@ resource "aws_lb_listener" "http" {
   protocol          = "HTTP"
 
   default_action {
+    type = "redirect"
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+resource "aws_lb_listener" "https" {
+  load_balancer_arn = aws_lb.backend.arn
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-2016-08"
+  certificate_arn   = data.aws_acm_certificate.adiviname.arn
+
+  default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.backend.arn
   }
 }
 
+resource "aws_lb_listener_rule" "api_rule" {
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 10
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.backend.arn
+  }
+
+  condition {
+    host_header {
+      values = ["api.adiviname.cloud"]
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "frontend_rule" {
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 20
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.frontend.arn
+  }
+
+  condition {
+    host_header {
+      values = ["adiviname.cloud", "www.adiviname.cloud"]
+    }
+  }
+}
+
+
 ########################
 # Internal Secrets (Terraform managed)
 ########################
 resource "aws_secretsmanager_secret" "internal_secrets" {
-  name = "adiviname-internal-secrets-v5"
+  name = "adiviname-internal-secrets-v7"
 }
 
 resource "aws_secretsmanager_secret_version" "internal_secrets" {
   secret_id = aws_secretsmanager_secret.internal_secrets.id
   secret_string = jsonencode({
     PORT        = "3000"
-    BACKEND_URL = "http://${aws_lb.backend.dns_name}"
-    CLIENT_URL  = "http://${aws_s3_bucket_website_configuration.frontend.website_endpoint}"
+    BACKEND_URL = "https://api.adiviname.cloud"
+    CLIENT_URL  = "https://www.adiviname.cloud"
     PG_HOST     = aws_db_instance.postgres.address
     PG_PORT     = "5432"
     PG_DB_NAME  = aws_db_instance.postgres.db_name
@@ -264,6 +398,7 @@ resource "aws_secretsmanager_secret_version" "internal_secrets" {
     PG_PASSWORD = random_password.db_password.result
     REDIS_HOST = aws_elasticache_cluster.redis.cache_nodes[0].address
     REDIS_PORT  = "6379"
+    NODE_ENV   = "production"
     # add other internal secrets as needed
   })
 }
@@ -273,7 +408,7 @@ resource "aws_secretsmanager_secret_version" "internal_secrets" {
 ########################
 # Reference existing secrets by ARN or name
 data "aws_secretsmanager_secret" "external_secrets" {
-  name = "adiviname-external-secrets-v5"
+  name = "adiviname-external-secrets-v7"
 }
 
 ########################
@@ -357,6 +492,10 @@ resource "aws_ecs_task_definition" "backend" {
           valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:REDIS_PORT::"
         },
         {
+          name      = "NODE_ENV"
+          valueFrom = "${aws_secretsmanager_secret.internal_secrets.arn}:NODE_ENV::"
+        },
+        {
           name      = "GOOGLE_CLIENT_ID"
           valueFrom = "${data.aws_secretsmanager_secret.external_secrets.arn}:GOOGLE_CLIENT_ID::"
         },
@@ -403,16 +542,12 @@ resource "aws_ecs_service" "backend" {
 ########################
 # Outputs
 ########################
-output "frontend_bucket" {
-  value = aws_s3_bucket.frontend.bucket
-}
 
-output "backend_url" {
+
+output "alb_url" {
   value = aws_lb.backend.dns_name
 }
 
-output "frontend_url" {
-  value = aws_s3_bucket_website_configuration.frontend.website_endpoint
-}
+
 
 # If you get "secret scheduled for deletion", restore it in AWS Console or wait for deletion to finish.

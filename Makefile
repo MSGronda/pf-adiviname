@@ -1,4 +1,6 @@
-ECR_REPO = $(shell aws ecr describe-repositories --repository-names adiviname-backend --query 'repositories[0].repositoryUri' --output text)
+ECR_REPO_BACK = $(shell aws ecr describe-repositories --repository-names adiviname-backend --query 'repositories[0].repositoryUri' --output text)
+ECR_REPO_FRONT  = $(shell aws ecr describe-repositories --repository-names adiviname-frontend --query 'repositories[0].repositoryUri' --output text)
+
 
 # ----------------------------
 # Build
@@ -12,27 +14,38 @@ build-frontend:
 build: build-backend build-frontend
 
 # ----------------------------
-# Deploy frontend
-# ----------------------------
-deploy-frontend:
-	aws s3 sync frontend/dist s3://$(shell terraform -chdir=infra output -raw frontend_bucket) --delete
-
-# ----------------------------
-# ECR / Docker
+# ECR / Docker BACKEND
 # ----------------------------
 ecr-init:
 	aws ecr describe-repositories --repository-names adiviname-backend >/dev/null 2>&1 || \
 	aws ecr create-repository --repository-name adiviname-backend
 
-ecr-login:
-	aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $(ECR_REPO)
+ecr-login-back:
+	aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $(ECR_REPO_BACK)
+
+ecr-login-front:
+	aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $(ECR_REPO_FRONT)
 
 docker-build:
 	docker build -t adiviname-backend ./backend
 
-docker-push: ecr-init docker-build ecr-login
-	docker tag adiviname-backend:latest $(ECR_REPO):latest
-	docker push $(ECR_REPO):latest
+docker-push: ecr-init docker-build ecr-login-back docker-push-frontend
+	docker tag adiviname-backend:latest $(ECR_REPO_BACK):latest
+	docker push $(ECR_REPO_BACK):latest
+
+# ----------------------------
+# ECR / Docker FRONTEND
+# ----------------------------
+docker-build-frontend:
+	docker build -t adiviname-frontend ./frontend
+
+docker-push-frontend: ecr-init-front docker-build-frontend ecr-login-front
+	docker tag adiviname-frontend:latest $(ECR_REPO_FRONT):latest
+	docker push $(ECR_REPO_FRONT):latest
+
+ecr-init-front:
+	aws ecr describe-repositories --repository-names adiviname-frontend >/dev/null 2>&1 || \
+	aws ecr create-repository --repository-name adiviname-frontend
 
 # ----------------------------
 # Terraform
@@ -48,7 +61,6 @@ deploy:
 	$(MAKE) build
 	$(MAKE) docker-push
 	$(MAKE) infra
-	$(MAKE) deploy-frontend
 
 destroy:
 	cd infra && terraform destroy -auto-approve

@@ -53,6 +53,7 @@ class App {
                 },
             })
         );
+        // this.app.set('trust proxy', true); prender para deployment, ponerlo ya que ALB sirve http al service
 
         // Configure Passport
         PassportConfig.configure(this.app);
