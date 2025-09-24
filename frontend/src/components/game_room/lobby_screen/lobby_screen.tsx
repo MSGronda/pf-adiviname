@@ -12,9 +12,10 @@ interface LobbyProps {
     code: string;
     users: LobbyUser[];
     onStartGame: () => void;
+    onLeaveGame: () => void;
 }
 
-const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame }) => {
+const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGame }) => {
     const currentUser = users.find(user => user.isPlayer);
     const isAdmin = currentUser?.isAdmin;
     const [showCopiedTooltip, setShowCopiedTooltip] = useState(false);
@@ -87,23 +88,14 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame }) => {
                                 <LobbyUserList users={users} />
                                 <Card className={styles.instructions} radius="lg">
                                     <h4>Instrucciones</h4>
-                                    <span>En el tablero vas a ver una grilla con 16 cartas</span>
-                                    <span>Un jugador va a ser elegido como maestro de juego</span>
+                                    <span>En el tablero vas a ver una grilla con 16 cartas.</span>
+                                    <span>Un jugador va a ser elegido como maestro de juego.</span>
+                                    <span>Al maestro se le va a revelar una carta objetivo secreta.</span>
                                     <span>
-                                        Al maestro se le va a revelar una carta objetivo secreta
+                                        En cada ronda, el maestro va a elegir una de dos pistas.
                                     </span>
-                                    <span>
-                                        En cada ronda, el maestro va a elegir una opción de una
-                                        pista binaria
-                                    </span>
-                                    <span>
-                                        Los demás jugadores tienen que eliminar las cartas
-                                        incorrectas
-                                    </span>
-                                    <span>
-                                        Ganan si al terminar las 5 rondas solo queda la carta
-                                        correcta
-                                    </span>
+                                    <span>Los demás jugadores tienen que eliminar las cartas incorrectas, tienen tiempo para discutir y votar.</span>
+                                    <span>Ganan si al terminar las 5 rondas solo queda la carta correcta.</span>
                                 </Card>
                             </>
                         ) : (
@@ -126,23 +118,14 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame }) => {
                                 </div>
                                 <Card className={styles.instructions} radius="lg">
                                     <h4>Instrucciones</h4>
-                                    <span>En el tablero vas a ver una grilla con 16 cartas</span>
-                                    <span>Un jugador va a ser elegido como maestro de juego</span>
+                                    <span>En el tablero vas a ver una grilla con 16 cartas.</span>
+                                    <span>Un jugador va a ser elegido como maestro de juego.</span>
+                                    <span>Al maestro se le va a revelar una carta objetivo secreta.</span>
                                     <span>
-                                        Al maestro se le va a revelar una carta objetivo secreta
+                                        En cada ronda, el maestro va a elegir una de dos pistas.
                                     </span>
-                                    <span>
-                                        En cada ronda, el maestro va a elegir una opción de una
-                                        pista binaria
-                                    </span>
-                                    <span>
-                                        Los demás jugadores tienen que eliminar las cartas
-                                        incorrectas
-                                    </span>
-                                    <span>
-                                        Ganan si al terminar las 5 rondas solo queda la carta
-                                        correcta
-                                    </span>
+                                    <span>Los demás jugadores tienen que eliminar las cartas incorrectas, tienen tiempo para discutir y votar.</span>
+                                    <span>Ganan si al terminar las 5 rondas solo queda la carta correcta.</span>
                                 </Card>
                             </div>
                         )}
@@ -158,6 +141,17 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame }) => {
                             </Button>
                         </div>
                     )}
+                    {/* Leave/End game button for all users */}
+                    <div className={styles.leave_div}>
+                        <Button
+                            onClick={onLeaveGame}
+                            className={styles.leave_button}
+                            color="red"
+                            variant="outline"
+                        >
+                            {isAdmin ? 'Terminar sala' : 'Abandonar sala'}
+                        </Button>
+                    </div>
                 </div>
                 {isMobile && (
                     <div className={styles.mobile_info_bar}>
@@ -199,14 +193,14 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame }) => {
                 <Modal.Body>
                     <div className={styles.instructions_modal}>
                         <h4>Instrucciones</h4>
-                        <span>En el tablero vas a ver una grilla con 16 cartas</span>
-                        <span>Un jugador va a ser elegido como maestro de juego</span>
-                        <span>Al maestro se le va a revelar una carta objetivo secreta</span>
+                        <span>En el tablero vas a ver una grilla con 16 cartas.</span>
+                        <span>Un jugador va a ser elegido como maestro de juego.</span>
+                        <span>Al maestro se le va a revelar una carta objetivo secreta.</span>
                         <span>
-                            En cada ronda, el maestro va a elegir una opción de una pista binaria
+                            En cada ronda, el maestro va a elegir una de dos pistas.
                         </span>
-                        <span>Los demás jugadores tienen que eliminar las cartas incorrectas</span>
-                        <span>Ganan si al terminar las 5 rondas solo queda la carta correcta</span>
+                        <span>Los demás jugadores tienen que eliminar las cartas incorrectas, tienen tiempo para discutir y votar.</span>
+                        <span>Ganan si al terminar las 5 rondas solo queda la carta correcta.</span>
                     </div>
                 </Modal.Body>
             </Modal>

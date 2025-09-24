@@ -145,15 +145,17 @@ const GameRoom: React.FC = () => {
             setUsers(prev => [...prev, newUser]);
         });
 
-        // Eliminamos el listener de GAME_STARTED de aquí - será manejado por useGameState
-        // socket.on(WSEvents.GAME_STARTED, (data) => {
-        //     console.log("GameRoom: GAME_STARTED received:", data);
-        //     setGameState("playing");
-        // });
-
         socket.on(WSEvents.USER_LEFT, ({ socketId }) => {
             console.log('Player left, socketId: ', socketId);
             setUsers(prev => prev.filter(user => user.socketId !== socketId));
+        });
+
+        // Listen for ROOM_CLOSED event
+        socket.on(WSEvents.ROOM_CLOSED, data => {
+            alert(data?.message || 'La sala ha sido cerrada por el admin.');
+            sessionStorage.removeItem('JoinToken');
+            sessionStorage.removeItem('SessionId');
+            navigate('/');
         });
 
         return () => {
@@ -163,6 +165,7 @@ const GameRoom: React.FC = () => {
             // socket.off(WSEvents.GAME_STARTED); // Ya no lo escuchamos aquí
             socket.off(WSEvents.RECONNECTED);
             socket.off(WSEvents.GAME_ERROR);
+            socket.off(WSEvents.ROOM_CLOSED);
         };
     }, [navigate, socket]);
 
@@ -176,6 +179,18 @@ const GameRoom: React.FC = () => {
                 console.error('Could not start game:', errMsg);
             }
         );
+    };
+
+    const handleLeaveGame = () => {
+        const confirmText = isAdmin? 
+              '¿Estás seguro de que quieres terminar la sala? Esto cerrará la sala para todos los jugadores.'
+            : '¿Estás seguro de que quieres abandonar la partida?';
+        if (window.confirm(confirmText)) {
+            socket.emit(WSEvents.LEAVE_GAME);
+            sessionStorage.removeItem('JoinToken');
+            sessionStorage.removeItem('SessionId');
+            navigate('/');
+        }
     };
 
     const handlePlayAgain = () => {
@@ -204,7 +219,7 @@ const GameRoom: React.FC = () => {
     const renderScreen = () => {
         switch (currentScreen) {
             case 'lobby':
-                return <LobbyScreen code={code!} users={users} onStartGame={handleStartGame} />;
+                return <LobbyScreen code={code!} users={users} onStartGame={handleStartGame} onLeaveGame={handleLeaveGame} />;
             case 'playing':
                 return (
                     <GameplayScreen

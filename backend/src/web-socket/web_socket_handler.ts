@@ -497,6 +497,7 @@ export class WebSocketHandler {
 
             // Notify other players
             this.logger.debug('Notifying other players', { roomCode: room.code, nickname });
+            room.broadcast(WSEvents.USER_LEFT, { socketId: socket.id });
             room.broadcast(WSEvents.PLAYER_LEFT_GAME, {
                 nickname,
                 socketId: socket.id,
@@ -522,10 +523,25 @@ export class WebSocketHandler {
                 `Player left game [roomCode=${room.code}, nickname=${nickname}, socketId=${socket.id}]`
             );
 
+            // If admin leaves in lobby, close room for all
+            const state = await gameRoomService.getRoomState(room.code);
+            const isAdmin = await room.isAdmin(socket);
+            if (isAdmin && state === RoomState.Lobby) {
+                this.logger.info('Admin left in lobby, closing room for all', { roomCode: room.code });
+                // Disconnect all sockets in the room
+                room.broadcast(WSEvents.ROOM_CLOSED, { message: 'El admin ha abandonado la sala. La sala se cerrará.' });
+                const sockets = await this.io.in(room.code).fetchSockets();
+                // When the last socket disconnects, it will clean up room
+                // No need to do delete room here
+                for (const s of sockets) {
+                    s.disconnect(true);
+                }
+                return;
+            }
+
             // check if GM left or only one player left
             const playerCount = await room.getPlayerCount();
             const isGameMaster = await room.isGameMaster(socket);
-            const state = await gameRoomService.getRoomState(room.code);
             const phase = await gameRoomService.getRoomPhase(room.code);
 
             if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount === 1 || (playerCount > 1 && isGameMaster)) {

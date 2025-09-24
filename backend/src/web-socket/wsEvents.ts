@@ -33,6 +33,7 @@ export const WSEvents = {
     JOIN_ROOM_ERROR: 'join_room_error',
     RECONNECT_ERROR: 'reconnect_error',
     GAME_ERROR: 'game_error',
+    ROOM_CLOSED: 'room_closed', // Room closed by admin in lobby
     ATTEMPTING_RECONNECT: 'attempting_reconnect',
     RECONNECT_SUCCESS: 'reconnect_success',
     CHAT_MESSAGE: 'chat_message', // Client => Server to post a message
