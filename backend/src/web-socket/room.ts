@@ -197,10 +197,10 @@ export class Room {
             selectedHints,
             gameMaster: gameMasterNickname
                 ? {
-                      nickname: gameMasterNickname,
-                      socketId: await this.getGameMasterSocketId(gameMasterNickname),
-                      isAdmin: false,
-                  }
+                    nickname: gameMasterNickname,
+                    socketId: await this.getGameMasterSocketId(gameMasterNickname),
+                    isAdmin: false,
+                }
                 : null,
             nickname: nickname,
         };
@@ -430,8 +430,8 @@ export class Room {
         this.broadcast(WSEvents.DISCUSSION_TIME, { timeLeft });
 
         this.timerInterval = setInterval(() => {
-           timeLeft--;
-            
+            timeLeft--;
+
             this.logger.debug('Broadcasting DISCUSSION_TIME update', {
                 timeLeft,
                 roomCode: this.code,
@@ -461,14 +461,14 @@ export class Room {
         this.logger.debug('Broadcasting initial VOTING_TIME', { timeLeft, roomCode: this.code });
         this.broadcast(WSEvents.VOTING_TIME, { timeLeft });
 
-        this.timerInterval = setInterval(async () => {            
+        this.timerInterval = setInterval(async () => {
             timeLeft--;
             this.logger.debug('Broadcasting VOTING_TIME update', { timeLeft, roomCode: this.code });
 
             // Only send the timer update, not the full game state
             this.broadcast(WSEvents.VOTING_TIME, { timeLeft });
 
-            if ( timeLeft <= 0) {
+            if (timeLeft <= 0) {
                 this.logger.info('Voting timer finished, ending voting phase', {
                     roomCode: this.code,
                 });
@@ -734,12 +734,12 @@ export class Room {
     async startReconnectionTimer(reason: string) {
 
         const active = await gameRoomService.getAttemptingReconnect(this.code);
-        
+
         if (active) {
             this.logger.info('Already in reconnection timer, ignoring additional request', { roomCode: this.code });
             return;
         }
-        
+
         await gameRoomService.setAttemptingReconnect(this.code, true);
 
         // Broadcast reconnectin attempt event
@@ -760,20 +760,20 @@ export class Room {
                 this.clearTimerInterval();
                 this.endGameDoToInactivity();
             }
-            
+
         }, 1000);
     }
 
     async endReconnectionTimer() {
         this.logger.info('Resuming game', { roomCode: this.code });
-    
+
         if (this.reconnectionTimeout) {
             clearTimeout(this.reconnectionTimeout);
             this.reconnectionTimeout = null;
         }
 
         await gameRoomService.setAttemptingReconnect(this.code, false);
-        
+
         // Broadcast resume event
         this.broadcast(WSEvents.RECONNECT_SUCCESS, {});
     }
@@ -838,4 +838,46 @@ export class Room {
         const sockets = await this.io.in(this.code).fetchSockets();
         return sockets.some(s => s.id === this.gameMasterSocketId);
     }
+
+
+    async startAdminLobbyReconnectionTimer() {
+        const active = await gameRoomService.getAttemptingReconnect(this.code);
+        if (active) {
+            this.logger.info('Already in reconnection timer, ignoring additional request', { roomCode: this.code });
+            return;
+        }
+
+        await gameRoomService.setAttemptingReconnect(this.code, true);
+
+        let timeLeft = 10;
+        const reason = 'El admin se ha desconectado en el lobby';
+        this.broadcast(WSEvents.ATTEMPTING_RECONNECT, { timeLeft, reason });
+
+        this.reconnectionTimeout = setInterval(async () => {
+            timeLeft--;
+
+            this.broadcast(WSEvents.ATTEMPTING_RECONNECT, { timeLeft, reason });
+
+            if (timeLeft <= 0) {
+                this.logger.info('Admin did not reconnect in time, closing room', { roomCode: this.code });
+
+                if (this.reconnectionTimeout) {
+                    clearInterval(this.reconnectionTimeout);
+                    this.reconnectionTimeout = null;
+                }
+                this.clearTimerInterval();
+                await gameRoomService.setAttemptingReconnect(this.code, false);
+
+                // Broadcast + disconnect all sockets (cleanup handled by handleDisconnect)
+                this.broadcast(WSEvents.ROOM_CLOSED, {
+                    message: 'El admin ha abandonado la sala. La sala se cerrará.'
+                });
+                const sockets = await this.io.in(this.code).fetchSockets();
+                for (const s of sockets) {
+                    s.disconnect(true);
+                }
+            }
+        }, 1000);
+    }
+
 }

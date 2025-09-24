@@ -238,7 +238,14 @@ export class WebSocketHandler {
         const sockets = await this.io.in(room.code).fetchSockets();
         const playerCount = sockets.length;
         const gmConnected = await room.isGameMasterConnected();
+        const state = await gameRoomService.getRoomState(room.code);
 
+        // Admin reconnected in lobby
+        if (isAdmin && state === RoomState.Lobby) {
+            await room.endReconnectionTimer();
+        }
+
+        // GM or second player reconnects in gameplay
         if (playerCount > 1 && gmConnected) {
             await room.endReconnectionTimer();
         }
@@ -603,6 +610,14 @@ export class WebSocketHandler {
         const state = await gameRoomService.getRoomState(room.code);
         const phase = await gameRoomService.getRoomPhase(room.code);
 
+        const isAdmin = await room.isAdmin(socket);
+
+        // Admin disconnects in Lobby
+        if (state === RoomState.Lobby && isAdmin) {
+            await room.startAdminLobbyReconnectionTimer();
+        }
+
+        // GM or only 1 player in gameplay
         if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount === 1) {
             await room.startReconnectionTimer('No hay suficientes jugadores conectados');
         } else if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount > 1 && isGameMaster) {
@@ -620,7 +635,7 @@ export class WebSocketHandler {
                 const players = await gameRoomService.getGameRoomPlayers(room.code);
 
                 // If room is in lobby state and empty, clean up Redis completely
-                if (roomState === 'lobby' && players.length === 0) {
+                if (roomState === RoomState.Lobby && players.length === 0) {
                     this.logger.info(
                         `Room is empty and in lobby state after disconnect, cleaning up Redis [roomCode=${room.code}]`
                     );

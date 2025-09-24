@@ -1,11 +1,13 @@
 import { ActionIcon, Button, Card, Modal, Tabs, Text, Tooltip } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconCopy, IconInfoCircle } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import SimpleHeader from '../../simple_header/simple_header';
 import LobbyUserList from '../../user_lobby_item/lobby_user_list';
 import { type LobbyUser } from '../../user_lobby_item/user_lobby_item';
 import Chat from '../chat/chat';
+import { useSocket } from '../../../web_sockets/socketProvider';
+import { WSEvents } from '../../../web_sockets/WSEvents';
 import styles from './lobby_screen.module.css';
 
 interface LobbyProps {
@@ -20,8 +22,12 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGa
     const isAdmin = currentUser?.isAdmin;
     const [showCopiedTooltip, setShowCopiedTooltip] = useState(false);
     const [showInstructions, setShowInstructions] = useState(false);
+    const [reconnectInfo, setReconnectInfo] = useState<{ timeLeft: number; reason: string; visible: boolean }>(
+        { timeLeft: 0, reason: '', visible: false }
+    );
     const isMobile = useMediaQuery('(max-width: 768px)');
     const isWideDesktop = useMediaQuery('(min-width: 1350px)');
+    const socket = useSocket();
 
     const copyToClipboard = async () => {
         try {
@@ -33,8 +39,47 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGa
         }
     };
 
+    useEffect(() => {
+        if (!socket) return;
+        const handleAttemptingReconnect = (data: { timeLeft: number; reason: string }) => {
+            setReconnectInfo({ timeLeft: data.timeLeft, reason: data.reason, visible: true });
+        };
+        const handleReconnectSuccess = () => {
+            setReconnectInfo(info => ({ ...info, visible: false }));
+        };
+        socket.on(WSEvents.ATTEMPTING_RECONNECT, handleAttemptingReconnect);
+        socket.on(WSEvents.RECONNECT_SUCCESS, handleReconnectSuccess);
+        return () => {
+            socket.off(WSEvents.ATTEMPTING_RECONNECT, handleAttemptingReconnect);
+            socket.off(WSEvents.RECONNECT_SUCCESS, handleReconnectSuccess);
+        };
+    }, [socket]);
+
     return (
         <>
+            {/* --- RECONNECT NOTIFICATION BANNER --- */}
+            {reconnectInfo.visible && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        width: '100vw',
+                        zIndex: 2000,
+                        background: '#fffbe6',
+                        borderBottom: '2px solid #ffe066',
+                        padding: '16px 0',
+                        textAlign: 'center',
+                    }}
+                >
+                    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
+                        <IconInfoCircle color="#f59f00" />
+                        <Text fw={600} c="orange">
+                            {reconnectInfo.reason} &mdash; Esperando reconexión... ({reconnectInfo.timeLeft}s)
+                        </Text>
+                    </div>
+                </div>
+            )}
             {!isMobile && <SimpleHeader />}
             <div className={styles.content}>
                 <div className={styles.texts}>
