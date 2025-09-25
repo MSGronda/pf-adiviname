@@ -4,4 +4,14 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(255) NOT NULL,
     email VARCHAR(255) NOT NULL,
     photoUrl VARCHAR NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS decks (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    theme VARCHAR(255) NOT NULL,
+    cards JSONB NOT NULL,
+    hints JSONB NOT NULL,
+    owner_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    is_default BOOLEAN DEFAULT FALSE
 ); 

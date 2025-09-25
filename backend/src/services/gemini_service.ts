@@ -21,6 +21,12 @@ export class GeminiService {
                 `Generating cards with Gemini [prompt length=${request.prompt.length}]`
             );
             const geminiResponse = await this.geminiCardGeneration(request);
+            
+            // Check if Gemini rejected the request due to inappropriate content
+            if (this.isContentRejected(geminiResponse.content)) {
+                throw new GeminiApiException('No se pudo generar un mazo con ese tema. Por favor, elige un tema apropiado y positivo para crear un ambiente seguro y saludable para todos.');
+            }
+            
             this.logger.info(`Cards generated [responseId=${geminiResponse.id}]`);
             return geminiResponse;
         } catch (error: any) {
@@ -35,6 +41,12 @@ export class GeminiService {
                 `Generating hints with Gemini [prompt length=${request.prompt.length}]`
             );
             const geminiResponse = await this.geminiHintsGeneration(request);
+            
+            // Check if Gemini rejected the request due to inappropriate content
+            if (this.isContentRejected(geminiResponse.content)) {
+                throw new GeminiApiException('No se pudo generar pistas para ese tema. Por favor, elige un tema apropiado y positivo para crear un ambiente seguro y saludable para todos.');
+            }
+            
             this.logger.info(`Hints generated [responseId=${geminiResponse.id}]`);
             return geminiResponse;
         } catch (error: any) {
@@ -69,11 +81,36 @@ export class GeminiService {
     private buildCardPrompt(request: GeminiRequest): string {
         let prompt = request.prompt;
 
-        // falta agregarle al prompt como queremos el formato para que nos devuelva las cartas
         if (prompt) {
-            prompt = `Generate exactly 16 distinct entities related to the theme of ${prompt}. Each entity should be presented in its own individual card. The entities should encompass a broad variety of relevant types. Ensure all 16 entities are unique and clearly fit the specified theme.`;
+            prompt = `Generate exactly 16 distinct entities related to the theme of "${prompt}". 
+
+Format each entity as:
+**Entity:** [Entity Name] **Type:** [Brief Type Description]
+
+Requirements:
+- Each entity should be on its own line
+- Use only the entity name (e.g., "Batman", "Gotham City", "Batmobile")
+- Ensure all 16 entities are unique and clearly fit the theme
+- Include a variety of entity types (characters, places, objects, concepts, etc.)
+- Do not include any additional formatting or explanations
+- Ensure all content is appropriate, family-friendly, and positive
+- Avoid any violent, offensive, discriminatory, or inappropriate content
+- Focus on educational, entertaining, or culturally positive themes`;
         } else {
-            prompt = `Generate exactly 16 distinct entities related to a generic theme. Each entity should be presented in its own individual card. The entities should encompass a broad variety of relevant types. Ensure all 16 entities are unique and clearly fit the specified theme.`;
+            prompt = `Generate exactly 16 distinct entities related to a generic theme. 
+
+Format each entity as:
+**Entity:** [Entity Name] **Type:** [Brief Type Description]
+
+Requirements:
+- Each entity should be on its own line
+- Use only the entity name (e.g., "Batman", "Gotham City", "Batmobile")
+- Ensure all 16 entities are unique and clearly fit the theme
+- Include a variety of entity types (characters, places, objects, concepts, etc.)
+- Do not include any additional formatting or explanations
+- Ensure all content is appropriate, family-friendly, and positive
+- Avoid any violent, offensive, discriminatory, or inappropriate content
+- Focus on educational, entertaining, or culturally positive themes`;
         }
 
         return prompt;
@@ -102,7 +139,58 @@ export class GeminiService {
         }
     }
     private buildHintsPrompt(request: GeminiRequest): string {
-        return `I need 5 binary hints for ${request.prompt}. The hints should be opposing concepts, similar to 'hot-cold' or 'night-day,' to help players guess the card. The hints should encompass a variety of subjects.`;
+        return `Generate exactly 5 binary hint pairs for the theme "${request.prompt}". 
+
+Format each hint pair as:
+hint1-hint2
+
+Requirements:
+- Each hint pair should be on its own line
+- Use the format: word1-word2 (e.g., "hot-cold", "day-night", "big-small")
+- Hints should be opposing concepts that help players guess cards
+- Make hints relevant to the theme but general enough to apply to multiple cards
+- Examples: "hero-villain", "indoor-outdoor", "ancient-modern", "loud-quiet", "sweet-sour"
+- Do not include numbering or additional formatting
+- Ensure all hints are appropriate, family-friendly, and positive
+- Avoid any violent, offensive, discriminatory, or inappropriate content
+- Focus on educational, entertaining, or culturally positive themes`;
+    }
+
+    private isContentRejected(content: string): boolean {
+        const rejectionPatterns = [
+            /cannot fulfill this request/i,
+            /i cannot/i,
+            /i'm not able to/i,
+            /i'm unable to/i,
+            /i can't/i,
+            /inappropriate/i,
+            /harmful/i,
+            /offensive/i,
+            /discriminatory/i,
+            /racist/i,
+            /hateful/i,
+            /violent/i,
+            /explicit/i,
+            /adult content/i,
+            /sensitive/i,
+            /problematic/i,
+            /concerning/i,
+            /against my guidelines/i,
+            /against my policies/i,
+            /not appropriate/i,
+            /not suitable/i,
+            /not allowed/i,
+            /prohibited/i,
+            /restricted/i,
+            /blocked/i,
+            /filtered/i,
+            /rejected/i,
+            /declined/i,
+            /refused/i
+        ];
+
+        const lowerContent = content.toLowerCase();
+        return rejectionPatterns.some(pattern => pattern.test(lowerContent));
     }
 }
 

@@ -19,7 +19,10 @@ class App {
         this.setConfig();
         this.setRoutes();
 
-        DeckPersistence.generateTestDecks(); // TODO: REMOVE THIS EVENTUALLY
+        // Initialize default decks asynchronously to avoid blocking
+        DeckPersistence.initializeDefaultDecks().catch(error => {
+            console.error('Failed to initialize default decks:', error);
+        });
     }
 
     public getApp() {

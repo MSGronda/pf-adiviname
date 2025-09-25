@@ -1,4 +1,5 @@
 import redis from '../database/redis_client';
+import { PostgresDatabaseManager } from '../database/postgres_db_manager';
 import { InvalidDeckException } from '../exceptions/deck_exceptions';
 import { Deck } from '../models/cards';
 
@@ -9,40 +10,146 @@ export class DeckPersistence {
         return `${DECK_PREFIX}:${id}`;
     }
 
+    // PostgreSQL methods for permanent storage
     public static async getDeck(id: number): Promise<Deck> {
-        const resp = await redis.get(this.generateDeckKey(id));
+        const db = PostgresDatabaseManager.getInstance();
+        const result = await db.query(
+            'SELECT * FROM decks WHERE id = $1',
+            [id]
+        );
 
-        if (!resp) {
+        if (result.rows.length === 0) {
             throw new InvalidDeckException();
         }
 
-        return JSON.parse(resp) as Deck;
+        const row = result.rows[0];
+        return this.mapRowToDeck(row);
     }
 
     public static async getAllDecks(): Promise<Deck[]> {
-        const keys = await redis.keys(`${DECK_PREFIX}:*`);
+        const db = PostgresDatabaseManager.getInstance();
+        const result = await db.query(
+            'SELECT * FROM decks ORDER BY is_default DESC, id DESC'
+        );
 
-        if (keys.length === 0) {
-            return [];
-        }
+        return result.rows.map(row => this.mapRowToDeck(row));
+    }
 
-        const values = await redis.mget(keys);
-        const decks: Deck[] = [];
+    public static async getDecksByUser(userId: number): Promise<Deck[]> {
+        const db = PostgresDatabaseManager.getInstance();
+        const result = await db.query(
+            'SELECT * FROM decks WHERE owner_id = $1 ORDER BY id DESC',
+            [userId]
+        );
 
-        for (const value of values) {
-            if (value) {
-                decks.push(JSON.parse(value) as Deck);
+        return result.rows.map(row => this.mapRowToDeck(row));
+    }
+
+    public static async getDefaultDecks(): Promise<Deck[]> {
+        const db = PostgresDatabaseManager.getInstance();
+        const result = await db.query(
+            'SELECT * FROM decks WHERE is_default = true ORDER BY id ASC'
+        );
+
+        return result.rows.map(row => this.mapRowToDeck(row));
+    }
+
+    public static async insertDeck(deck: Deck, ownerId?: number): Promise<Deck> {
+        const db = PostgresDatabaseManager.getInstance();
+        const result = await db.query(
+            `INSERT INTO decks (title, theme, cards, hints, owner_id, is_default) 
+             VALUES ($1, $2, $3, $4, $5, $6) 
+             RETURNING *`,
+            [
+                deck.title,
+                deck.theme,
+                JSON.stringify(deck.cards),
+                JSON.stringify(deck.hints),
+                ownerId || null,
+                ownerId ? false : true // Default decks have no owner
+            ]
+        );
+
+        return this.mapRowToDeck(result.rows[0]);
+    }
+
+
+    public static async deleteDeck(id: number, ownerId?: number): Promise<void> {
+        const db = PostgresDatabaseManager.getInstance();
+        
+        // Verify ownership if ownerId is provided
+        if (ownerId) {
+            const existingDeck = await this.getDeck(id);
+            if (existingDeck.ownerId !== ownerId) {
+                throw new InvalidDeckException('You can only delete your own decks');
             }
         }
 
-        return decks;
+        const result = await db.query(
+            'DELETE FROM decks WHERE id = $1',
+            [id]
+        );
+
+        if (result.rowCount === 0) {
+            throw new InvalidDeckException();
+        }
     }
 
-    public static async insertDeck(deck: Deck) {
-        return await redis.set(this.generateDeckKey(deck.id), JSON.stringify(deck));
+    private static mapRowToDeck(row: any): Deck {
+        return {
+            id: row.id,
+            title: row.title,
+            theme: row.theme,
+            cards: row.cards,
+            hints: row.hints,
+            ownerId: row.owner_id,
+            isDefault: row.is_default
+        };
     }
 
-    public static async generateTestDecks() {
+    // Redis methods for active room decks
+    public static async storeDeckInRedis(deck: Deck): Promise<void> {
+        await redis.set(this.generateDeckKey(deck.id), JSON.stringify(deck));
+    }
+
+    public static async getDeckFromRedis(id: number): Promise<Deck | null> {
+        const resp = await redis.get(this.generateDeckKey(id));
+        if (!resp) {
+            return null;
+        }
+        return JSON.parse(resp) as Deck;
+    }
+
+    public static async removeDeckFromRedis(id: number): Promise<void> {
+        await redis.del(this.generateDeckKey(id));
+    }
+
+    public static async initializeDefaultDecks() {
+        // Wait for database to be ready with multiple retries
+        for (let attempt = 1; attempt <= 5; attempt++) {
+            try {
+                // Check if default decks already exist
+                const existingDecks = await this.getDefaultDecks();
+                if (existingDecks.length > 0) {
+                    console.log('Default decks already exist, skipping initialization');
+                    return; // Default decks already exist
+                }
+                break; // Success, exit retry loop
+            } catch (error: any) {
+                if (error.code === '42P01') { // relation does not exist
+                    console.log(`Attempt ${attempt}/5: Deck table not ready yet, waiting...`);
+                    if (attempt === 5) {
+                        console.error('Failed to initialize default decks after 5 attempts:', error);
+                        return; // Don't crash the app, just skip initialization
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 2000 * attempt)); // Exponential backoff
+                } else {
+                    console.error('Failed to initialize default decks:', error);
+                    return; // Don't crash the app, just skip initialization
+                }
+            }
+        }
+
         const decks: Deck[] = [
             {
                 id: 1,
@@ -376,6 +483,34 @@ export class DeckPersistence {
             },
         ];
 
-        await Promise.all(decks.map(async d => this.insertDeck(d)));
+        // Insert all default decks into PostgreSQL
+        await Promise.all(decks.map(async d => this.insertDeck(d))); // No ownerId for default decks
+    }
+
+    public static async storeTemporaryDeckInRoom(roomCode: string, deck: Deck) {
+        const roomMetaKey = `room:${roomCode}:meta`;
+        return await redis.hset(roomMetaKey, 'tempDeck', JSON.stringify(deck));
+    }
+
+    public static async getTemporaryDeckFromRoom(roomCode: string): Promise<Deck | null> {
+        const roomMetaKey = `room:${roomCode}:meta`;
+        const tempDeckJson = await redis.hget(roomMetaKey, 'tempDeck');
+        
+        if (!tempDeckJson) {
+            return null;
+        }
+        
+        return JSON.parse(tempDeckJson);
+    }
+
+    public static async clearTemporaryDeckFromRoom(roomCode: string) {
+        const roomMetaKey = `room:${roomCode}:meta`;
+        return await redis.hdel(roomMetaKey, 'tempDeck');
+    }
+
+    public static async getNextDeckIdAtomic(): Promise<number> {
+        // Use Redis INCR for atomic counter
+        const counterKey = 'deck_counter';
+        return await redis.incr(counterKey);
     }
 }

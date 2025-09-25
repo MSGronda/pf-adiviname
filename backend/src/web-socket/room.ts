@@ -165,7 +165,12 @@ export class Room {
         if (deckId === null) {
             return;
         }
-        const deck = await DeckService.getDeck(deckId);
+        // Get deck from Redis (active room deck)
+        const deck = await DeckService.getDeckFromRedis(deckId);
+        if (!deck) {
+            this.logger.error('Deck not found in Redis for active room', { deckId, roomCode: this.code });
+            return;
+        }
         const discardedCards = await gameRoomService.getDiscardedCards(this.code);
         const selectedHints = await gameRoomService.getHints(this.code);
 
@@ -340,7 +345,12 @@ export class Room {
             this.logger.error('No deck ID found for room', { roomCode: this.code });
             return;
         }
-        const deck = await DeckService.getDeck(deckId);
+        // Get deck from Redis (active room deck)
+        const deck = await DeckService.getDeckFromRedis(deckId);
+        if (!deck) {
+            this.logger.error('Deck not found in Redis for active room', { deckId, roomCode: this.code });
+            return;
+        }
         this.logger.debug('Deck retrieved', {
             deckExists: !!deck,
             deckTitle: deck?.title,
@@ -562,7 +572,7 @@ export class Room {
         // Get deck information
         let deck = null;
         if (deckId) {
-            const rawDeck = await DeckService.getDeck(deckId);
+            const rawDeck = await DeckService.getDeckFromRedis(deckId);
             if (rawDeck) {
                 // Transform cards from strings to objects with id and text
                 const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
@@ -675,7 +685,7 @@ export class Room {
         // Get deck information
         let deck = null;
         if (deckId) {
-            const rawDeck = await DeckService.getDeck(deckId);
+            const rawDeck = await DeckService.getDeckFromRedis(deckId);
             if (rawDeck) {
                 // Transform cards from strings to objects with id and text
                 const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({
@@ -797,7 +807,7 @@ export class Room {
         // Get deck information
         let deck = null;
         if (deckId) {
-            const rawDeck = await DeckService.getDeck(deckId);
+            const rawDeck = await DeckService.getDeckFromRedis(deckId);
             if (rawDeck) {
                 // Transform cards from strings to objects with id and text
                 const transformedCards = rawDeck.cards.map((cardText: string, index: number) => ({

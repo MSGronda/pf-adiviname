@@ -9,4 +9,6 @@ export interface Deck {
     theme: string;
     cards: string[];
     hints: Hint[];
+    ownerId?: number;
+    isDefault?: boolean;
 }

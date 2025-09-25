@@ -9,6 +9,7 @@ export interface DeckDTO {
     theme: string;
     cards: string[];
     hints: HintDTO[];
+    isDefault?: boolean;
 }
 
 export interface DecksResponseDTO {

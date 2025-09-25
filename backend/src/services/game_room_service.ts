@@ -12,6 +12,7 @@ import {
     RoomVotes,
 } from '../models/game_room';
 import { gameRoomPersistence } from '../persistence/game_room_persistence';
+import { DeckService } from './deck_service';
 
 const JWT_SECRET = Environment.jwtSecret;
 const JWT_EXPIRES_IN = '5m'; // or 300 seconds
@@ -23,6 +24,10 @@ export class GameRoomService {
         username: string,
         deckId: number
     ): Promise<{ code: string; token: string }> {
+        // Get the deck from PostgreSQL and store it in Redis for active use
+        const deck = await DeckService.getDeck(deckId);
+        await DeckService.storeDeckInRedis(deck);
+
         const code = await gameRoomPersistence.createRoom(username, deckId);
 
         const { token, sessionId } = this.createJoinGameToken(code, username, true);
@@ -212,6 +217,12 @@ export class GameRoomService {
     }
 
     public async deleteRoom(roomCode: string): Promise<void> {
+        // Get deck ID before deleting room to clean up Redis
+        const deckId = await this.getDeckId(roomCode);
+        if (deckId) {
+            await DeckService.removeDeckFromRedis(deckId);
+        }
+        
         await gameRoomPersistence.deleteRoom(roomCode);
     }
 

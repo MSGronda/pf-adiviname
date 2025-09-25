@@ -31,7 +31,9 @@ export class PostgresDatabaseManager {
         });
 
         // Inicializamos la DB si es que todavia no se hizo
-        this.initializeSchema().catch(error => {
+        this.initializeSchema().then(() => {
+            this.logger.info('Database schema initialization completed');
+        }).catch(error => {
             this.logger.error('Failed to initialize schema:', error);
         });
     }
@@ -48,9 +50,28 @@ export class PostgresDatabaseManager {
         try {
             await client.query('BEGIN');
 
-            // Read and execute the schema file
-            const schemaPath = path.join(__dirname, 'schema.sql');
-            const schema = fs.readFileSync(schemaPath, 'utf8');
+            // Define schema directly to avoid file path issues
+            const schema = `
+                CREATE TABLE IF NOT EXISTS users (
+                    id SERIAL PRIMARY KEY,
+                    googleId VARCHAR(255) NOT NULL UNIQUE,
+                    username VARCHAR(255) NOT NULL,
+                    email VARCHAR(255) NOT NULL,
+                    photoUrl VARCHAR NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS decks (
+                    id SERIAL PRIMARY KEY,
+                    title VARCHAR(255) NOT NULL,
+                    theme VARCHAR(255) NOT NULL,
+                    cards JSONB NOT NULL,
+                    hints JSONB NOT NULL,
+                    owner_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+                    is_default BOOLEAN DEFAULT FALSE
+                );
+            `;
+
+            this.logger.info('Executing schema initialization');
 
             await client.query(schema);
             this.logger.info('Database schema initialized successfully');
