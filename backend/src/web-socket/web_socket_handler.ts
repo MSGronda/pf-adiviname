@@ -570,17 +570,7 @@ export class WebSocketHandler {
 
                 // Check if we should also clean up Redis
                 try {
-                    const roomState = await gameRoomService.getRoomState(room.code);
-                    const players = await gameRoomService.getGameRoomPlayers(room.code);
-
-                    // If room is in lobby state and empty, clean up Redis completely
-                    if (roomState === 'lobby' && players.length === 0) {
-                        this.logger.info(
-                            `Room is empty and in lobby state, cleaning up Redis [roomCode=${room.code}]`
-                        );
-                        // TODO: REVISAR IMPORTANTE!!!!
-                        await gameRoomService.deleteRoom(room.code);
-                    }
+                    await gameRoomService.deleteRoom(room.code);
                 } catch (error) {
                     this.logger.warn(
                         `Error checking room state for cleanup [roomCode=${room.code}, error=${error}]`
@@ -630,6 +620,13 @@ export class WebSocketHandler {
             await room.startReconnectionTimer('El Game Master se ha desconectado');
         }
 
+        const storedSocketId = await gameRoomService.getSocketBinding(sessionId);
+        if (storedSocketId === socket.id) {
+            await gameRoomService.clearSocketBinding(sessionId);
+            await gameRoomService.removePlayerFromRoom(room.code, sessionId);
+            this.logger.debug(`Removed player from Redis [sessionId=${sessionId}]`);
+        }
+
         if (await room.isEmpty()) {
             // Sin sockets en room
             this.logger.info(`Room is empty after disconnect, deleting [roomCode=${room.code}]`);
@@ -638,17 +635,7 @@ export class WebSocketHandler {
 
             // Check if we should also clean up Redis
             try {
-                const roomState = await gameRoomService.getRoomState(room.code);
-                const players = await gameRoomService.getGameRoomPlayers(room.code);
-
-                // If room is in lobby state and empty, clean up Redis completely
-                if (roomState === RoomState.Lobby && players.length === 0) {
-                    this.logger.info(
-                        `Room is empty and in lobby state after disconnect, cleaning up Redis [roomCode=${room.code}]`
-                    );
-                    // TODO: REVISAR IMPORTANTE!!!!
-                    await gameRoomService.deleteRoom(room.code);
-                }
+                await gameRoomService.deleteRoom(room.code);
             } catch (error) {
                 this.logger.warn(
                     `Error checking room state for cleanup after disconnect [roomCode=${room.code}, error=${error}]`
@@ -666,13 +653,6 @@ export class WebSocketHandler {
                 message: `${nickname} abandonó la partida`,
                 isLeavingPlayer: false,
             });
-        }
-
-        const storedSocketId = await gameRoomService.getSocketBinding(sessionId);
-        if (storedSocketId === socket.id) {
-            await gameRoomService.clearSocketBinding(sessionId);
-            await gameRoomService.removePlayerFromRoom(room.code, sessionId);
-            this.logger.debug(`Removed player from Redis [sessionId=${sessionId}]`);
         }
     }
 

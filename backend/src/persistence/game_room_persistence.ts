@@ -535,10 +535,11 @@ export class GameRoomPersistence {
         const playersKey = this.generatePlayersInfoKey(roomCode);
         const gameKey = this.generateGameInfoKey(roomCode);
         const voteKey = this.generateVoteInfoKey(roomCode);
+        const attemptingReconnectKey = this.generateAttemptingReconnectKey(roomCode);
         const discardedKey = this.generateDiscardedCardsKey(roomCode);
 
         // Delete all room-related keys from Redis
-        await redis.del(metaKey, playersKey, gameKey, voteKey, discardedKey);
+        await redis.del(metaKey, playersKey, gameKey, voteKey, attemptingReconnectKey, discardedKey);
         await this.deleteRoomSessions(roomCode);
 
         this.logger.info(`Completely deleted room from Redis [roomCode=${roomCode}]`);
