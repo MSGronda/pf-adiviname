@@ -55,6 +55,17 @@ export class GameRoomPersistence {
         return Math.floor(Math.random() * TOTAL_CARDS).toString();
     }
 
+    private generateRoomSessionsKey(roomCode: string) {
+        return `room:${roomCode}:sessions`;
+    }
+
+    private generateSessionKey(sessionId: string) {
+        return `session:${sessionId}`;
+    }
+    private generateSessionSocketKey(sessionId: string) {
+        return `session:${sessionId}:socket`;
+    }
+
     private generateRandomCode(length = 6): string {
         const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         let result = '';
@@ -194,31 +205,58 @@ export class GameRoomPersistence {
     }
 
     public async storeSession(
+        roomCode: string,
         sessionId: string,
         data: { roomCode: string; nickname: string; isAdmin: boolean; used: boolean }
-    ) {
-        await redis.set(`session:${sessionId}`, JSON.stringify(data), 'EX', 3600); // 1 hour TTL
+    ): Promise<void> {
+        const roomSessionKey = this.generateRoomSessionsKey(roomCode);
+        const sessionKey = this.generateSessionKey(sessionId);
+
+        const pipeline = redis.multi();
+        pipeline.sadd(roomSessionKey, sessionId);
+        pipeline.set(sessionKey, JSON.stringify(data), 'EX', 3600);
+
+        await pipeline.exec();
     }
 
     public async getSession(sessionId: string) {
-        const session = await redis.get(`session:${sessionId}`);
+        const key = this.generateSessionKey(sessionId);
+        const session = await redis.get(key);
         return session ? JSON.parse(session) : null;
     }
 
     public async validateSession(sessionId: string): Promise<void> {
-        const raw = await redis.get(`session:${sessionId}`);
+        const key = this.generateSessionKey(sessionId);
+        const raw = await redis.get(key);
         if (!raw) {
             throw new InvalidJoinGameTokenException();
         }
-
         const session = JSON.parse(raw);
         if (session.used) {
             throw new InvalidJoinGameTokenException();
         }
-
         // Marcar como usado
         session.used = true;
-        await redis.set(`session:${sessionId}`, JSON.stringify(session), 'EX', 3600);
+        await redis.set(key, JSON.stringify(session), 'EX', 3600);
+    }
+
+    public async deleteSession(roomCode: string, sessionId: string): Promise<void> {
+        const roomSessionKey = this.generateRoomSessionsKey(roomCode);
+        const sessionKey = this.generateSessionKey(sessionId);
+
+        await redis.srem(roomSessionKey, sessionId);
+        await redis.del(sessionKey);
+    }
+
+    public async deleteRoomSessions(roomCode: string): Promise<void> {
+        const roomSessionsKey = this.generateRoomSessionsKey(roomCode);
+
+        const sessionIds = await redis.smembers(roomSessionsKey);
+        if (sessionIds.length > 0) {
+            const keys = sessionIds.map(id => this.generateSessionKey(id));
+            await redis.del(...keys);
+            await redis.del(roomSessionsKey);
+        }
     }
 
     // This method is only used for the handle reconnect, given that they where disconnected, they have been removed
@@ -256,15 +294,18 @@ export class GameRoomPersistence {
     }
 
     public async setSocketBinding(sessionId: string, socketId: string): Promise<void> {
-        await redis.set(`session:${sessionId}:socket`, socketId, 'EX', 3600);
+        const socketBindingKey = this.generateSessionSocketKey(sessionId);
+        await redis.set(socketBindingKey, socketId, 'EX', 3600);
     }
 
     public async getSocketBinding(sessionId: string): Promise<string | null> {
-        return await redis.get(`session:${sessionId}:socket`);
+        const socketBindingKey = this.generateSessionSocketKey(sessionId);
+        return await redis.get(socketBindingKey);
     }
 
     public async clearSocketBinding(sessionId: string): Promise<void> {
-        await redis.del(`session:${sessionId}:socket`);
+        const socketBindingKey = this.generateSessionSocketKey(sessionId);
+        await redis.del(socketBindingKey);
     }
 
     public async setRoomState(roomCode: string, state: string): Promise<void> {
@@ -498,6 +539,7 @@ export class GameRoomPersistence {
 
         // Delete all room-related keys from Redis
         await redis.del(metaKey, playersKey, gameKey, voteKey, discardedKey);
+        await this.deleteRoomSessions(roomCode);
 
         this.logger.info(`Completely deleted room from Redis [roomCode=${roomCode}]`);
     }
@@ -564,11 +606,11 @@ export class GameRoomPersistence {
                 }
             })
             .filter(Boolean) as Array<{
-            nickname: string;
-            senderSocketId?: string;
-            text: string;
-            timestamp: number;
-        }>;
+                nickname: string;
+                senderSocketId?: string;
+                text: string;
+                timestamp: number;
+            }>;
     }
 
     public async clearChatMessages(roomCode: string): Promise<void> {

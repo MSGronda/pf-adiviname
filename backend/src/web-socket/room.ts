@@ -768,7 +768,7 @@ export class Room {
         this.logger.info('Resuming game', { roomCode: this.code });
 
         if (this.reconnectionTimeout) {
-            clearTimeout(this.reconnectionTimeout);
+            clearInterval(this.reconnectionTimeout);
             this.reconnectionTimeout = null;
         }
 
@@ -880,4 +880,11 @@ export class Room {
         }, 1000);
     }
 
+    public clearTimerIntervals() {
+        this.clearTimerInterval();
+        if (this.reconnectionTimeout) {
+            clearInterval(this.reconnectionTimeout);
+            this.reconnectionTimeout = null;
+        }
+    }
 }

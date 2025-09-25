@@ -546,6 +546,10 @@ export class WebSocketHandler {
                 return;
             }
 
+            // Delete player's session after using it to see if he is admin
+            await gameRoomService.deleteSession(room.code, sessionId);
+
+
             // check if GM left or only one player left
             const playerCount = await room.getPlayerCount();
             const isGameMaster = await room.isGameMaster(socket);
@@ -561,6 +565,7 @@ export class WebSocketHandler {
                 this.logger.info(
                     `Room is empty after player left, deleting [roomCode=${room.code}]`
                 );
+                room.clearTimerIntervals(); // Borrar timers antes de eliminar sala
                 this.activeRooms.delete(room.code);
 
                 // Check if we should also clean up Redis
@@ -573,6 +578,7 @@ export class WebSocketHandler {
                         this.logger.info(
                             `Room is empty and in lobby state, cleaning up Redis [roomCode=${room.code}]`
                         );
+                        // TODO: REVISAR IMPORTANTE!!!!
                         await gameRoomService.deleteRoom(room.code);
                     }
                 } catch (error) {
@@ -627,6 +633,7 @@ export class WebSocketHandler {
         if (await room.isEmpty()) {
             // Sin sockets en room
             this.logger.info(`Room is empty after disconnect, deleting [roomCode=${room.code}]`);
+            room.clearTimerIntervals(); // Borrar timers antes de eliminar sala
             this.activeRooms.delete(room.code);
 
             // Check if we should also clean up Redis
@@ -639,6 +646,7 @@ export class WebSocketHandler {
                     this.logger.info(
                         `Room is empty and in lobby state after disconnect, cleaning up Redis [roomCode=${room.code}]`
                     );
+                    // TODO: REVISAR IMPORTANTE!!!!
                     await gameRoomService.deleteRoom(room.code);
                 }
             } catch (error) {

@@ -57,7 +57,7 @@ export class GameRoomService {
         sessionId: string,
         data: { roomCode: string; nickname: string; isAdmin: boolean; used: boolean }
     ) {
-        await gameRoomPersistence.storeSession(sessionId, data);
+        await gameRoomPersistence.storeSession(data.roomCode, sessionId, data);
     }
 
     public async getSession(sessionId: string) {
@@ -70,7 +70,7 @@ export class GameRoomService {
         nickname: string,
         isAdmin: boolean
     ): Promise<void> {
-        gameRoomPersistence.addPlayerToRoom(roomCode, nickname, isAdmin);
+        await gameRoomPersistence.addPlayerToRoom(roomCode, nickname, isAdmin);
     }
 
     public async removePlayerFromRoom(roomCode: string, sessionId: string): Promise<void> {
@@ -107,6 +107,10 @@ export class GameRoomService {
 
     public async validateSession(sessionId: string): Promise<void> {
         await gameRoomPersistence.validateSession(sessionId);
+    }
+
+    public async deleteSession(roomCode: string, sessionId: string): Promise<void> {
+        gameRoomPersistence.deleteSession(roomCode, sessionId);
     }
 
     public async getSocketBinding(sessionId: string): Promise<string | null> {
