@@ -158,6 +158,13 @@ const GameRoom: React.FC = () => {
             navigate('/');
         });
 
+        socket.on(WSEvents.PLAYER_KICKED, data => {
+            alert(data?.message || 'Has sido expulsado de la sala.');
+            sessionStorage.removeItem('JoinToken');
+            sessionStorage.removeItem('SessionId');
+            navigate('/');
+        })
+
         return () => {
             socket.off(WSEvents.LOBBY_STATE);
             socket.off(WSEvents.USER_JOINED);

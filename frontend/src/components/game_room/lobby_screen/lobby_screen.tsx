@@ -29,6 +29,12 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGa
     const isWideDesktop = useMediaQuery('(min-width: 1350px)');
     const socket = useSocket();
 
+    // Handler to kick a player (admin only)
+    const onKickPlayer = (socketId: string) => {
+        if (!socket) return;
+        socket.emit(WSEvents.KICK_PLAYER, { targetSocket: socketId });
+    };
+
     const copyToClipboard = async () => {
         try {
             await navigator.clipboard.writeText(code);
@@ -120,7 +126,7 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGa
                                         <Tabs.Tab value="chat">Chat</Tabs.Tab>
                                     </Tabs.List>
                                     <Tabs.Panel value="players">
-                                        <LobbyUserList users={users} />
+                                        <LobbyUserList users={users} isCurrentUserAdmin={isAdmin} onKickPlayer={onKickPlayer} />
                                     </Tabs.Panel>
                                     <Tabs.Panel value="chat">
                                         <Chat nickname={currentUser?.nickname || 'Anónimo'} />
@@ -130,7 +136,7 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGa
                         ) : isWideDesktop ? (
                             <>
                                 <Chat nickname={currentUser?.nickname || 'Anónimo'} />
-                                <LobbyUserList users={users} />
+                                <LobbyUserList users={users} isCurrentUserAdmin={isAdmin} onKickPlayer={onKickPlayer} />
                                 <Card className={styles.instructions} radius="lg">
                                     <h4>Instrucciones</h4>
                                     <span>En el tablero vas a ver una grilla con 16 cartas.</span>
@@ -154,7 +160,7 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGa
                                             <Tabs.Tab value="chat">Chat</Tabs.Tab>
                                         </Tabs.List>
                                         <Tabs.Panel value="players">
-                                            <LobbyUserList users={users} />
+                                            <LobbyUserList users={users} isCurrentUserAdmin={isAdmin} onKickPlayer={onKickPlayer} />
                                         </Tabs.Panel>
                                         <Tabs.Panel value="chat">
                                             <Chat nickname={currentUser?.nickname || 'Anónimo'} />
@@ -229,10 +235,11 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGa
                 portalProps={{ target: document.body }}
                 transitionProps={{ duration: 150 }}
                 classNames={{
-                    content: styles.modal_content,
-                    header: styles.modal_header,
-                    title: styles.modal_title,
-                    body: styles.modal_body,
+                    content: styles.instructionsModalContent,
+                    inner: styles.instructionsModalInner,
+                    header: styles.instructionsModalHeader,
+                    title: styles.instructionsModalTitle,
+                    body: styles.instructionsModalBody,
                 }}
             >
                 <Modal.Body>

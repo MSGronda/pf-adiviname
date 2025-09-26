@@ -24,6 +24,7 @@
         transform: scale(0.8);
         opacity: 0;
     }
+
     to {
         transform: scale(1);
         opacity: 1;
@@ -35,6 +36,7 @@
         transform: scale(1);
         opacity: 1;
     }
+
     to {
         transform: scale(0.8);
         opacity: 0;
@@ -47,4 +49,39 @@
 
 .zoomOut {
     animation: zoomOut 0.3s ease-out forwards;
+}
+
+.kickModalInner {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 1rem !important;
+  z-index: 10010;
+}
+
+.kickModal {
+  background-color: #fff7f4;
+  border: 1px solid rgba(220, 73, 37, 0.25);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  max-width: 320px;
+  width: 100%;
+  border-radius: 12px;
+  margin: 0 auto;
+  position: relative; /* let inner handle centering */
+}
+
+.kickModalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* keep existing .kickModalButtons unchanged */
+.kickModalButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
 }

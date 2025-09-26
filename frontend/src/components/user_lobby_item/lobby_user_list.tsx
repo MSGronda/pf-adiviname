@@ -4,9 +4,11 @@ import UserLobbyItem from './user_lobby_item';
 
 interface LobbyUserListProps {
     users: LobbyUser[];
+    isCurrentUserAdmin?: boolean;
+    onKickPlayer?: (socketId: string) => void;
 }
 
-const LobbyUserList: React.FC<LobbyUserListProps> = ({ users }) => {
+const LobbyUserList: React.FC<LobbyUserListProps> = ({ users, isCurrentUserAdmin, onKickPlayer }) => {
     return (
         <Card radius="lg" style={{ minHeight: '20rem', maxHeight: '20rem', overflowY: 'auto' }}>
             <Text fw={700} size="lg">
@@ -21,6 +23,8 @@ const LobbyUserList: React.FC<LobbyUserListProps> = ({ users }) => {
                         isAdmin={user.isAdmin}
                         isPlayer={user.isPlayer}
                         socketId={user.socketId}
+                        isCurrentUserAdmin={isCurrentUserAdmin}
+                        onKickPlayer={onKickPlayer}
                     />
                 ))}
             </Stack>

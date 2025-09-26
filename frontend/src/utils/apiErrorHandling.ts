@@ -6,7 +6,7 @@ interface BackendError {
 
 export function parseBackendError(error: any): BackendError {
     const status = error?.response?.status;
-    const data = error?.response?.data;
+    const data = error?.response?.data.error;
 
     return {
         error_message: data?.error || 'unknown_error',

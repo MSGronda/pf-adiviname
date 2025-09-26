@@ -118,7 +118,7 @@
     align-items: start;
 }
 
-.instructions_modal {
+.instructionsModalHeader {
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
@@ -130,23 +130,23 @@
 }
 
 /* Modal theming */
-.modal_content {
+.instructionsModalContent {
     background-color: #fff7f4;
     border: 1px solid rgba(220, 73, 37, 0.25);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
     max-width: 520px;
 }
 
-.modal_header {
+.instructionsModalHeader {
     border-bottom: 1px solid rgba(0, 0, 0, 0.05);
 }
 
-.modal_title {
+.instructionsModalTitle {
     color: #dc4925;
     font-weight: 800;
 }
 
-.modal_body {
+.instructionsModalBody {
     padding-top: 0.5rem;
 }
 
@@ -285,22 +285,22 @@
 
 /* Ensure Mantine Modal centers correctly on mobile viewports */
 @media (max-width: 768px) {
-    :global(.mantine-Modal-inner) {
-        position: fixed !important;
-        inset: 0 !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        padding: 0 1rem !important;
-    }
+  .instructionsModalInner {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 1rem !important;
+  }
 
-    :global(.mantine-Modal-content) {
-        position: relative !important;
-        left: auto !important;
-        top: auto !important;
-        transform: none !important;
-        width: 100% !important;
-        max-width: 520px !important;
-        margin: 0 !important;
-    }
+  .instructionsModalContent {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 520px !important;
+    margin: 0 !important;
+  }
 }

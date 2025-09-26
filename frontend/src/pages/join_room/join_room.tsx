@@ -68,7 +68,7 @@ const JoinRoom: React.FC = () => {
             navigate(`/game/${gameCode}`);
         } catch (error: any) {
             const { error_message, error_description, status } = parseBackendError(error);
-            console.log(error, status)
+            console.log(error, status);
             switch (error_message) {
                 case 'nickname conflict':
                     setError('Ese apodo ya está en uso en esta sala');

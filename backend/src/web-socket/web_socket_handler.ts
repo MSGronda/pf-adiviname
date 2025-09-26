@@ -40,6 +40,11 @@ export class WebSocketHandler {
             await this.handleReconnect(socket, sessionId);
         });
 
+        socket.on(WSEvents.KICK_PLAYER, async ({ targetSocket }) => {
+            this.logger.debug(`KICK_PLAYER event received [socketId=${socket.id}, targetSocket=${targetSocket}]`);
+            await this.handleKickPlayer(socket, targetSocket);
+        } )
+
         socket.on(WSEvents.START_GAME, async () => {
             this.logger.debug(`START_GAME event recieved [socketId=${socket.id}]`);
             await this.handleStartGame(socket);
@@ -271,6 +276,62 @@ export class WebSocketHandler {
         }
 
         room.broadcast(WSEvents.USER_JOINED, { nickname, socketId: socket.id, isAdmin }, socket);
+    }
+
+    private async handleKickPlayer(socket: Socket, targetSocketId: string) {
+        const room = this.socketToRoom.get(socket.id);
+        if (!room) {
+            return;
+        }
+
+        if (!await room.isAdmin(socket)) {
+            socket.emit(WSEvents.GAME_ERROR, {
+                message: 'Solo el admin puede eliminar a jugadores.',
+            });
+            return;
+        }
+
+        const state = await gameRoomService.getRoomState(room.code);
+        if (state !== RoomState.Lobby) {
+             socket.emit(WSEvents.GAME_ERROR, {
+                message: 'Solo se pueden eliminar jugadores en el lobby',
+            });
+        }
+
+        // Asegurar que nickname y socketId sean del mismo jugador
+        const sockets = await this.io.in(room.code).fetchSockets();
+        const targetSocket = sockets.find(s => s.id === targetSocketId);
+        
+        if (!targetSocket) {
+             socket.emit(WSEvents.GAME_ERROR, {
+                message: 'Jugador no encontrado en la sala.',
+            });
+            return;
+        }
+
+        const targetSession = await gameRoomService.getSession(targetSocket.data.sessionId);
+
+        if (!targetSession) {
+             socket.emit(WSEvents.GAME_ERROR, {
+                message: 'Informacion del jugador no encontrada',
+            });
+            return;
+        }
+
+        if (targetSession.isAdmin) {
+             socket.emit(WSEvents.GAME_ERROR, {
+                message: 'El admin no se puede eliminar a si mismo',
+            });
+            return;
+        }
+
+        // Need to remove from room despite handle disconnect doing it because deleting the session causes concurrency problems
+        await gameRoomService.removePlayerFromRoom(room.code, targetSocket.data.sessionId);
+        await gameRoomService.deleteSession(room.code, targetSocket.data.sessionId);     
+
+        targetSocket.emit(WSEvents.PLAYER_KICKED, { message: 'Has sido expulsado de la sala.'});
+
+        targetSocket.disconnect(true); // Handle disconnect will handle removal from room and redis except session
     }
 
     private async handleStartGame(socket: Socket) {

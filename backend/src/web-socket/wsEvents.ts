@@ -1,6 +1,7 @@
 export const WSEvents = {
     // Client => Server
     JOIN_ROOM: 'join_room',
+    KICK_PLAYER: 'kick_player',
     START_GAME: 'start_game',
     RECONNECT: 'reconnect',
     SELECT_HINT: 'select_hint', // Game master selects hint
@@ -17,6 +18,7 @@ export const WSEvents = {
     LOBBY_STATE: 'lobby_state',
     GAME_STATE: 'game_state',
     USER_LEFT: 'user_left',
+    PLAYER_KICKED: 'player_kicked',
     GAME_STARTED: 'game_started',
     SECRET_CARD: 'secret_card',
     HINT_SELECTED: 'hint_selected',
