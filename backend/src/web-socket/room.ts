@@ -108,8 +108,12 @@ export class Room {
             })
         );
 
+        const deckId = await gameRoomService.getDeckId(this.code);
+        const deck = deckId ? await DeckService.getDeckFromRedis(deckId) : null;
+        
         return {
             players: playerStates,
+            deck: deck
         };
     }
 

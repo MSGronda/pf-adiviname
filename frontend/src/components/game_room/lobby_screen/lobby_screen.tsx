@@ -9,15 +9,18 @@ import Chat from '../chat/chat';
 import { useSocket } from '../../../web_sockets/socketProvider';
 import { WSEvents } from '../../../web_sockets/WSEvents';
 import styles from './lobby_screen.module.css';
+import { DeckCard } from '../../deck_card/deck_card';
+import type { DeckDTO } from '../../../services/dtos/deck_dtos';
 
 interface LobbyProps {
     code: string;
     users: LobbyUser[];
+    deck: DeckDTO
     onStartGame: () => void;
     onLeaveGame: () => void;
 }
 
-const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGame }) => {
+const LobbyScreen: React.FC<LobbyProps> = ({ code, users, deck, onStartGame, onLeaveGame }) => {
     const currentUser = users.find(user => user.isPlayer);
     const isAdmin = currentUser?.isAdmin;
     const [showCopiedTooltip, setShowCopiedTooltip] = useState(false);
@@ -113,6 +116,17 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, onStartGame, onLeaveGa
                     <Text fw={500} c="gray" size="md" className={styles.share_text}>
                         ¡Compartí este código con tus amigos para que se unan!
                     </Text>
+                    <br />
+                    <Text fw={500} c="gray" size="md">
+                        Mazo selecionado:
+                    </Text>
+                    <DeckCard
+                        id={deck.id}
+                        title={deck.title}
+                        theme={deck.theme}
+                        cards={deck.cards}
+                        hints={deck.hints}
+                    />
                 </div>
                 <div className={styles.main_section}>
                     <div className={styles.info}>

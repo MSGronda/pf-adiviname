@@ -10,6 +10,7 @@ import styles from './game_room.module.css';
 import { startGame } from '../../web_sockets/startGame';
 import GameplayScreen from '../../components/game_room/gameplay_screen/gameplay_screen';
 import { reconnectRoom } from '../../web_sockets/reconnectRoom';
+import type { DeckDTO } from '../../services/dtos/deck_dtos';
 
 const GameRoom: React.FC = () => {
     const socket = useSocket();
@@ -21,6 +22,7 @@ const GameRoom: React.FC = () => {
     // const [gameState, setGameState] = useState<GameState>("lobby");
 
     const [users, setUsers] = useState<LobbyUser[]>([]);
+    const [deck, setDeck] = useState<DeckDTO>({ id: -1, title: '', theme: '', cards: [], hints: [] });
     const [nickname, setNickname] = useState<string>('');
 
     // Hook para obtener el estado del juego desde el backend (SOLO AQUÍ)
@@ -106,7 +108,7 @@ const GameRoom: React.FC = () => {
         socket.on(WSEvents.LOBBY_STATE, data => {
             console.log('Received full lobby state:', data);
 
-            const { players } = data;
+            const { players, deck } = data;
             const mySocketId = socket.id;
 
             const processed = players.map(
@@ -119,6 +121,7 @@ const GameRoom: React.FC = () => {
             );
 
             setUsers(processed);
+            setDeck(deck);
 
             // Set current user's nickname
             const currentUser = processed.find(
@@ -226,7 +229,7 @@ const GameRoom: React.FC = () => {
     const renderScreen = () => {
         switch (currentScreen) {
             case 'lobby':
-                return <LobbyScreen code={code!} users={users} onStartGame={handleStartGame} onLeaveGame={handleLeaveGame} />;
+                return <LobbyScreen code={code!} users={users} deck={deck} onStartGame={handleStartGame} onLeaveGame={handleLeaveGame} />;
             case 'playing':
                 return (
                     <GameplayScreen
