@@ -1,0 +1,287 @@
+.deckModalInner {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 1rem !important;
+  z-index: 10010;
+}
+
+.deckModalContent {
+  background-color: white;
+  border-radius: 12px;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+  position: relative; /* inner handles centering */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.deckModalBody {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modalContent {
+    background: white;
+    border-radius: 12px;
+    max-width: 900px;
+    max-height: 90vh;
+    width: 90%;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.modalHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 24px;
+    border-bottom: 1px solid #e5e5e5;
+    background: linear-gradient(135deg, #DC4925 0%, #4a4a4a 100%);
+    color: white;
+}
+
+.deckTitle {
+    margin: 0;
+    font-size: 1.3rem;
+    font-weight: 600;
+}
+
+.closeButton {
+    background: none;
+    border: none;
+    font-size: 1.8rem;
+    color: white;
+    cursor: pointer;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background-color 0.2s;
+}
+
+.closeButton:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+.modalBody {
+    padding: 20px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.deckInfo {
+    display: flex;
+    gap: 32px;
+    margin-bottom: 20px;
+    padding: 14px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    border-left: 4px solid #DC4925;
+}
+
+.theme {
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.sectionTitle {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-bottom: 14px;
+    color: #333;
+    border-bottom: 2px solid #DC4925;
+    padding-bottom: 6px;
+}
+
+.cardsGrid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 28px;
+}
+
+.card {
+    background: linear-gradient(135deg, #d4af37 0%, #b8860b 100%);
+    border-radius: 8px;
+    padding: 12px 8px;
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: 0 3px 8px rgba(212, 175, 55, 0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 12px rgba(212, 175, 55, 0.4);
+}
+
+.cardContent {
+    color: white;
+    font-weight: 600;
+    font-size: 0.75rem;
+    word-break: break-word;
+}
+
+.hintsGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.hintCard {
+    background: white;
+    border: 2px solid #e9ecef;
+    border-radius: 10px;
+    padding: 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.hintCard:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+}
+
+.hintSideRed {
+    text-align: center;
+    padding: 12px;
+    background: linear-gradient(135deg, #DC4925 0%, #b8391f 100%);
+    border-radius: 6px;
+    color: white;
+}
+
+.hintSideGrey {
+    text-align: center;
+    padding: 12px;
+    background: linear-gradient(135deg, #4a4a4a 0%, #2c2c2c 100%);
+    border-radius: 6px;
+    color: white;
+}
+
+.hintText {
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.modalFooter {
+    padding: 18px 24px;
+    border-top: 1px solid #e5e5e5;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    background: #f8f9fa;
+}
+
+.cancelButton, .selectButton {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.85rem;
+}
+
+.cancelButton {
+    background: #6c757d;
+    color: white;
+}
+
+.cancelButton:hover {
+    background: #5a6268;
+}
+
+.selectButton {
+    background: linear-gradient(135deg, #DC4925 0%, #b8391f 100%);
+    color: white;
+}
+
+.selectButton:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 184, 148, 0.3);
+}
+
+@media (max-width: 768px) {
+    .modalContent {
+        margin: 10px;
+        max-height: 95vh;
+    }
+    
+    .modalBody {
+        padding: 16px;
+    }
+    
+    .cardsGrid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+    
+    .card {
+        padding: 10px 6px;
+        min-height: 50px;
+    }
+    
+    .cardContent {
+        font-size: 0.7rem;
+    }
+    
+    .hintCard {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 12px;
+    }
+    
+    .hintSideRed, .hintSideGrey {
+        padding: 10px;
+    }
+    
+    .hintText {
+        font-size: 0.8rem;
+    }
+    
+    .deckInfo {
+        flex-direction: column;
+        gap: 12px;
+    }
+    
+    .modalFooter {
+        flex-direction: column;
+    }
+    
+    .cancelButton, .selectButton {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .cardsGrid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .card {
+        min-height: 45px;
+        padding: 8px 4px;
+    }
+    
+    .cardContent {
+        font-size: 0.65rem;
+    }
+} 

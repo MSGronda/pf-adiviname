@@ -428,6 +428,12 @@ export class GameRoomPersistence {
         return Number(deckId);
     }
 
+    public async changeDeckId(roomCode: string, deckId: string) {
+        const key = this.generateMetaInfoKey(roomCode);
+
+        await redis.hset(key, 'deckId', deckId);
+    }
+
     public async pushVoteCard(
         roomCode: string,
         nickname: string,

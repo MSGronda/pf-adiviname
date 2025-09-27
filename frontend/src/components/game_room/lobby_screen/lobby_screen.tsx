@@ -11,6 +11,9 @@ import { WSEvents } from '../../../web_sockets/WSEvents';
 import styles from './lobby_screen.module.css';
 import { DeckCard } from '../../deck_card/deck_card';
 import type { DeckDTO } from '../../../services/dtos/deck_dtos';
+import { DeckService } from '../../../services/deck_service';
+import ChangeDeckModal from '../../change_deck/change_deck';
+
 
 interface LobbyProps {
     code: string;
@@ -19,6 +22,7 @@ interface LobbyProps {
     onStartGame: () => void;
     onLeaveGame: () => void;
 }
+
 
 const LobbyScreen: React.FC<LobbyProps> = ({ code, users, deck, onStartGame, onLeaveGame }) => {
     const currentUser = users.find(user => user.isPlayer);
@@ -31,6 +35,10 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, deck, onStartGame, onL
     const isMobile = useMediaQuery('(max-width: 768px)');
     const isWideDesktop = useMediaQuery('(min-width: 1350px)');
     const socket = useSocket();
+
+    const [availableDecks, setAvailableDecks] = useState<DeckDTO[]>([]);
+    const [isLoadingDecks, setIsLoadingDecks] = useState<boolean>(false);
+    const [changeDeckModalOpen, setChangeDeckModalOpen] = useState(false);
 
     // Handler to kick a player (admin only)
     const onKickPlayer = (socketId: string) => {
@@ -46,6 +54,24 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, deck, onStartGame, onL
         } catch (err) {
             console.error('Failed to copy code to clipboard:', err);
         }
+    };
+
+    const fetchDecksForChange = async () => {
+        setIsLoadingDecks(true);
+        try {
+            const data = await DeckService.getAllDecks(); // fetchWithAuth, requires token
+            console.log(data);
+            setAvailableDecks(data.decks);
+            setChangeDeckModalOpen(true);
+        } catch (error: any) {
+            console.error("Failed to fetch decks", error);
+        } finally {
+            setIsLoadingDecks(false);
+        }
+    };
+
+    const handleDeckSelected = (deck: DeckDTO) => {
+        socket.emit(WSEvents.CHANGE_DECK, { deckId: deck.id });
     };
 
     useEffect(() => {
@@ -89,6 +115,12 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, deck, onStartGame, onL
                     </div>
                 </div>
             )}
+            <ChangeDeckModal
+                opened={changeDeckModalOpen}
+                onClose={() => setChangeDeckModalOpen(false)}
+                decks={availableDecks}
+                onDeckSelected={handleDeckSelected}
+            />
             {!isMobile && <SimpleHeader />}
             <div className={styles.content}>
                 <div className={styles.texts}>
@@ -120,13 +152,24 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, deck, onStartGame, onL
                     <Text fw={500} c="gray" size="md">
                         Mazo selecionado:
                     </Text>
-                    <DeckCard
-                        id={deck.id}
-                        title={deck.title}
-                        theme={deck.theme}
-                        cards={deck.cards}
-                        hints={deck.hints}
-                    />
+                    <div className={styles.row}>
+                        <DeckCard
+                            id={deck.id}
+                            title={deck.title}
+                            theme={deck.theme}
+                            cards={deck.cards}
+                            hints={deck.hints}
+                        />
+                        {isAdmin &&
+                            <Button
+                                onClick={() => fetchDecksForChange()}
+                                className={styles.start_button}
+                            >
+                                Cambiar de mazo
+                            </Button>
+                        }
+                    </div>
+
                 </div>
                 <div className={styles.main_section}>
                     <div className={styles.info}>

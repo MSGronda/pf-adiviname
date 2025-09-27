@@ -133,6 +133,11 @@ const GameRoom: React.FC = () => {
             }
         });
 
+        socket.on(WSEvents.DECK_CHANGED, data => {
+            const { deck } = data;
+            setDeck(deck)
+        })
+
         socket.on(WSEvents.USER_JOINED, data => {
             const { nickname, socketId, isAdmin } = data;
             const mySocketId = socket.id;

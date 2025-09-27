@@ -8,6 +8,8 @@ import { GamePhase, RoomState } from '../models/game_room';
 import { gameRoomService } from '../services/game_room_service';
 import { Room } from './room';
 import { WSEvents } from './wsEvents';
+import { DeckService } from '../services/deck_service';
+import { InvalidDeckException } from '../exceptions/deck_exceptions';
 
 export class WebSocketHandler {
     private logger = logger.child({ label: this.constructor.name });
@@ -44,6 +46,11 @@ export class WebSocketHandler {
             this.logger.debug(`KICK_PLAYER event received [socketId=${socket.id}, targetSocket=${targetSocket}]`);
             await this.handleKickPlayer(socket, targetSocket);
         } )
+
+        socket.on(WSEvents.CHANGE_DECK, async ({ deckId }) => {
+            this.logger.debug(`GET_DECKS event received [socketId=${socket.id}]`);
+            await this.handleChangeDeck(socket, deckId);
+        })
 
         socket.on(WSEvents.START_GAME, async () => {
             this.logger.debug(`START_GAME event recieved [socketId=${socket.id}]`);
@@ -333,6 +340,47 @@ export class WebSocketHandler {
 
         targetSocket.disconnect(true); // Handle disconnect will handle removal from room and redis except session
     }
+
+    private async handleChangeDeck(socket: Socket, deckId: number) {
+        const room = this.socketToRoom.get(socket.id);
+        if (!room) {
+            return;
+        }
+
+        if (!(await room.isAdmin(socket))) {
+            socket.emit(WSEvents.GAME_ERROR, {
+                message: 'Solo el admin puede cambiar el mazo.',
+            });
+            return;
+        }
+
+        const state = await gameRoomService.getRoomState(room.code);
+
+        if(state !== RoomState.Lobby) {
+            socket.emit(WSEvents.GAME_ERROR, {
+                message: 'Solo se puede cambiar el mazo en el lobby',
+            });
+            return;
+        }
+
+        // Verificar que exista deck
+        let deck = null;
+        try {
+            deck = await DeckService.getDeck(deckId);
+        } catch (error: any) {
+            //InvalidDeckException
+            socket.emit(WSEvents.GAME_ERROR, {
+                message: 'El deck no existe',
+            });
+            return;
+        }
+
+        await gameRoomService.changeDeckId(room.code, deckId.toString());
+        await DeckService.storeDeckInRedis(deck);
+
+        room.broadcast(WSEvents.DECK_CHANGED, {deck: deck})
+    } 
+
 
     private async handleStartGame(socket: Socket) {
         const room = this.socketToRoom.get(socket.id);

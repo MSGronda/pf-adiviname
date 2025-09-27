@@ -187,6 +187,10 @@ export class GameRoomService {
         return await gameRoomPersistence.getDeckId(roomCode);
     }
 
+    public async changeDeckId(roomCode: string, deckId: string): Promise<void> {
+        return await gameRoomPersistence.changeDeckId(roomCode, deckId);
+    }
+
     public async voteCard(
         roomCode: string,
         nickname: string,
