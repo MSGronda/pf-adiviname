@@ -1,6 +1,7 @@
-import React from 'react';
-import { Paper, Text, Stack, Alert, Badge, Group } from '@mantine/core';
-import { IconTrophy, IconX, IconCheck } from '@tabler/icons-react';
+import { Alert, Badge, Group, Paper, Stack, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconCheck, IconTrophy, IconX } from '@tabler/icons-react';
+import type React from 'react';
 import CardGrid from '../../../card_grid/card_grid';
 
 interface RoundResultsPhaseProps {
@@ -21,6 +22,7 @@ const RoundResultsPhase: React.FC<RoundResultsPhaseProps> = ({
     onNextRound,
 }) => {
   console.log(onNextRound)
+    const isMobile = useMediaQuery('(max-width: 768px)');
     // Mark discarded cards
     const cardsWithResults =
         deck?.cards.map((card: any) => ({
@@ -41,7 +43,16 @@ const RoundResultsPhase: React.FC<RoundResultsPhaseProps> = ({
     return (
         <Stack gap="md">
             {/* 1. Ronda X */}
-            <Paper shadow="sm" p="md" radius="md" withBorder>
+            <Paper 
+                shadow="sm" 
+                p="md" 
+                radius="md" 
+                withBorder
+                style={{ 
+                    width: isMobile ? '100%' : 'fit-content', 
+                    margin: isMobile ? 0 : '0 auto'
+                }}
+            >
                 <Stack gap="xs">
                     <Group justify="space-between" align="center">
                         <Text fw={700} size="lg">
@@ -66,7 +77,16 @@ const RoundResultsPhase: React.FC<RoundResultsPhaseProps> = ({
 
             {/* 3. Cartas descartadas */}
             {discardedCards.length > 0 && (
-                <Paper shadow="sm" p="md" radius="md" withBorder>
+                <Paper 
+                    shadow="sm" 
+                    p="md" 
+                    radius="md" 
+                    withBorder
+                    style={{ 
+                        width: isMobile ? '100%' : 'fit-content', 
+                        margin: isMobile ? 0 : '0 auto'
+                    }}
+                >
                     <Text fw={700} size="lg" mb="md" c="red">
                         <IconX size="1rem" style={{ display: 'inline', marginRight: '0.5rem' }} />
                         Cartas descartadas ({discardedCards.length})
@@ -81,7 +101,16 @@ const RoundResultsPhase: React.FC<RoundResultsPhaseProps> = ({
 
             {/* 4. Cartas votadas sin quorum */}
             {votedButNotDiscarded.length > 0 && (
-                <Paper shadow="sm" p="md" radius="md" withBorder>
+                <Paper 
+                    shadow="sm" 
+                    p="md" 
+                    radius="md" 
+                    withBorder
+                    style={{ 
+                        width: isMobile ? '100%' : 'fit-content', 
+                        margin: isMobile ? 0 : '0 auto'
+                    }}
+                >
                     <Text fw={700} size="lg" mb="md" c="orange">
                         <IconCheck
                             size="1rem"
@@ -98,7 +127,17 @@ const RoundResultsPhase: React.FC<RoundResultsPhaseProps> = ({
             )}
 
             {/* 5. Resumen de votos */}
-            <Paper shadow="sm" p="md" radius="md" withBorder>
+            <Paper 
+                shadow="sm" 
+                p="md" 
+                radius="md" 
+                withBorder 
+                visibleFrom="sm"
+                style={{ 
+                    width: isMobile ? '100%' : 'fit-content', 
+                    margin: isMobile ? 0 : '0 auto'
+                }}
+            >
                 <Text fw={700} size="lg" mb="md">
                     Resumen de votos
                 </Text>

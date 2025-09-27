@@ -1,5 +1,6 @@
-import React from 'react';
-import { Text, Paper, Group } from '@mantine/core';
+import { Group, Paper, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import type React from 'react';
 import HintDisplay from './hint_display';
 
 interface HintHistoryProps {
@@ -9,7 +10,9 @@ interface HintHistoryProps {
 }
 
 const HintHistory: React.FC<HintHistoryProps> = ({ selectedHints, deckHints, currentRound }) => {
-    console.log(currentRound)
+    console.log(currentRound);
+    const isMobile = useMediaQuery('(max-width: 768px)');
+    
     // Filtrar solo las rondas que ya tienen hint seleccionada
     const completedRounds = selectedHints
         .map((hint, index) => ({
@@ -24,16 +27,26 @@ const HintHistory: React.FC<HintHistoryProps> = ({ selectedHints, deckHints, cur
     }
 
     return (
-        <Paper shadow="xs" p="md" radius="md" withBorder>
-            <Group justify="space-between" align="center" mb="md">
-                <Text size="lg" fw={700} c="blue">
+        <Paper 
+            shadow="xs" 
+            p="xs" 
+            radius="md" 
+            withBorder
+            style={{ 
+                width: isMobile ? '100%' : 'fit-content', 
+                margin: isMobile ? 0 : '0 auto'
+            }}
+        >
+            <Group justify="space-between" align="center" mb="xs">
+                <Text size="sm" fw={700} c="blue">
                     Pistas
                 </Text>
             </Group>
 
-            <Group gap="lg">
+            <Group gap="sm">
                 {completedRounds.map(roundData => (
                     <HintDisplay
+                        key={roundData.round}
                         hintPair={roundData.hintPair}
                         selectedHint={roundData.selectedHint}
                         round={roundData.round}

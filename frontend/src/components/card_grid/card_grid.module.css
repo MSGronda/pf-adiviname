@@ -1,0 +1,13 @@
+/* Container for card grid on desktop - only takes needed space */
+.cardContainer {
+    width: fit-content;
+    margin: 0 auto;
+}
+
+/* On mobile, use full width */
+@media (max-width: 768px) {
+    .cardContainer {
+        width: 100%;
+        margin: 0;
+    }
+}

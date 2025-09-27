@@ -1,6 +1,18 @@
-import { Alert, Box, Button, Flex, Group, Notification, Paper, Stack, Text } from '@mantine/core';
-import { IconAlertTriangle, IconInfoCircle, IconUsers, IconX } from '@tabler/icons-react';
-import React, { useState } from 'react';
+import {
+    Alert,
+    Box,
+    Button,
+    Drawer,
+    Flex,
+    Group,
+    Notification,
+    Paper,
+    Stack,
+    Text,
+} from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconAlertTriangle, IconInfoCircle, IconMessage, IconMessageCircle, IconUsers, IconX } from '@tabler/icons-react';
+import React, { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { GameState } from '../../../hooks/useGameState';
 import { UserService } from '../../../services/user_service';
@@ -8,6 +20,7 @@ import { GamePhases } from '../../../types';
 import { useSocket } from '../../../web_sockets/socketProvider';
 import { WSEvents } from '../../../web_sockets/WSEvents';
 import Chat from '../chat/chat';
+import styles from './gameplay_screen.module.css';
 import DiscussionPhase from './phases/discussion_phase';
 import GameEndPhase from './phases/game_end_phase';
 import HintSelectionPhase from './phases/hint_selection_phase';
@@ -52,9 +65,10 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         gameState.timeLeft
     );
 
-    console.log(`NICKNAME: ${nickname}`)
+    console.log(`NICKNAME: ${nickname}`);
     const socket = useSocket();
     const navigate = useNavigate();
+    const isMobile = useMediaQuery('(max-width: 768px)');
     const [showPlayersModal, setShowPlayersModal] = useState(false);
     const [players, setPlayers] = useState<Player[]>([]);
     const [isLoadingPlayers, setIsLoadingPlayers] = useState(false);
@@ -67,6 +81,30 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         reason: string;
         visible: boolean;
     }>({ timeLeft: 0, reason: '', visible: false });
+    const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+    const [mobileActiveTab, setMobileActiveTab] = useState('hints');
+    const [unreadMessageCount, setUnreadMessageCount] = useState(0);
+    const [showChatNotification, setShowChatNotification] = useState(false);
+    const [lastMessagePreview, setLastMessagePreview] = useState<string>('');
+    
+    const handleMobileTabChange = (tab: string | null) => {
+        if (tab) setMobileActiveTab(tab);
+    };
+
+    const handleMobilePanelOpen = () => {
+        setMobilePanelOpen(true);
+        // Clear unread count when chat is opened
+        setUnreadMessageCount(0);
+    };
+
+    const showBriefChatNotification = useCallback((messagePreview: string) => {
+        setLastMessagePreview(messagePreview);
+        setShowChatNotification(true);
+        // Hide notification after 3 seconds
+        setTimeout(() => {
+            setShowChatNotification(false);
+        }, 3000);
+    }, []);
 
     console.log(
         'GameplayScreen: Modal state - showPlayersModal:',
@@ -75,7 +113,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         players.length
     );
 
-    const addNotification = (message: string, type: 'info' | 'warning' = 'info') => {
+    const addNotification = useCallback((message: string, type: 'info' | 'warning' = 'info') => {
         const id = Date.now().toString();
         setNotifications(prev => [...prev, { id, message, type }]);
 
@@ -83,7 +121,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         setTimeout(() => {
             setNotifications(prev => prev.filter(n => n.id !== id));
         }, 5000);
-    };
+    }, []);
 
     const removeNotification = (id: string) => {
         setNotifications(prev => prev.filter(n => n.id !== id));
@@ -126,7 +164,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
         }
     };
 
-    const redirectAfterLeave = () => {
+    const redirectAfterLeave = useCallback(() => {
         // Clear session storage
         sessionStorage.removeItem('JoinToken');
         sessionStorage.removeItem('SessionId');
@@ -139,7 +177,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
             console.log('GameplayScreen: User is not authenticated, redirecting to /');
             navigate('/');
         }
-    };
+    }, [navigate]);
 
     // Listen for players list response
     React.useEffect(() => {
@@ -225,11 +263,13 @@ const GameplayScreen: React.FC<gameplayProps> = ({
             socket.off(WSEvents.GAME_ERROR, handleError);
             socket.off('disconnect', handleDisconnect);
         };
-    }, [socket, isLeavingGame, navigate]);
+    }, [socket, isLeavingGame, addNotification, redirectAfterLeave]);
 
     // --- SOCKET EVENTS FOR RECONNECT ---
     React.useEffect(() => {
-        if (!socket) return;
+        if (!socket) {
+            return;
+        }
 
         const handleAttemptingReconnect = (data: { timeLeft: number; reason: string }) => {
             setReconnectInfo({
@@ -251,6 +291,33 @@ const GameplayScreen: React.FC<gameplayProps> = ({
             socket.off(WSEvents.RECONNECT_SUCCESS, handleReconnectSuccess);
         };
     }, [socket]);
+
+    // --- CHAT MESSAGE NOTIFICATIONS FOR MOBILE ---
+    React.useEffect(() => {
+        if (!socket || !isMobile) {
+            return;
+        }
+
+        const handleChatMessage = (msg: { nickname: string; text: string; timestamp: number; senderSocketId?: string }) => {
+            // Don't count messages from the current user
+            if (msg.senderSocketId === socket.id || msg.nickname === nickname) {
+                return;
+            }
+
+            // Only count if drawer is closed
+            if (!mobilePanelOpen) {
+                setUnreadMessageCount(prev => prev + 1);
+                const messagePreview = `${msg.nickname}: ${msg.text.length > 60 ? msg.text.substring(0, 60) + '...' : msg.text}`;
+                showBriefChatNotification(messagePreview);
+            }
+        };
+
+        socket.on(WSEvents.CHAT_MESSAGE_BROADCAST, handleChatMessage);
+
+        return () => {
+            socket.off(WSEvents.CHAT_MESSAGE_BROADCAST, handleChatMessage);
+        };
+    }, [socket, isMobile, mobilePanelOpen, nickname, showBriefChatNotification]);
 
     const renderPhaseContent = () => {
         switch (gameState.phase) {
@@ -283,7 +350,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                     />
                 );
 
-            case GamePhases.DiscussionTime:
+            case GamePhases.DiscussionTime: {
                 const discussionHint = getCurrentHint();
                 const discussionHintPair = getCurrentHintPair();
                 console.log(
@@ -300,10 +367,13 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                         cards={gameState.deck?.cards || []}
                         selectedHints={gameState.selectedHints}
                         deckHints={gameState.deck?.hints || []}
+                        mobileActiveTab={mobileActiveTab}
+                        onMobileTabChange={handleMobileTabChange}
                     />
                 );
+            }
 
-            case GamePhases.VotingTime:
+            case GamePhases.VotingTime: {
                 const votingHint = getCurrentHint();
                 const votingHintPair = getCurrentHintPair();
                 console.log(
@@ -324,8 +394,11 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                         isGameMaster={gameState.isGameMaster}
                         selectedHints={gameState.selectedHints}
                         deckHints={gameState.deck?.hints || []}
+                        mobileActiveTab={mobileActiveTab}
+                        onMobileTabChange={handleMobileTabChange}
                     />
                 );
+            }
 
             case GamePhases.RoundResults:
                 return (
@@ -364,7 +437,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
 
     console.log('GameplayScreen: About to render modal with showPlayersModal:', showPlayersModal);
     return (
-        <Box p="md" h="100vh">
+        <Box p="md" style={{ minHeight: '100vh', height: '100vh', overflow: 'hidden' }}>
             {/* --- RECONNECT NOTIFICATION BANNER --- */}
             {reconnectInfo.visible && (
                 <div
@@ -424,64 +497,224 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                 ))}
             </div>
 
-            <Flex gap="md" h="100vh">
-                {/* LEFT COLUMN */}
-                <Flex w={350} direction="column" justify="space-between" p="md" bg="#ffece8">
-                    {/* Top section */}
-                    <Stack gap="md">
-                        {/* RONDA */}
-                        <Paper shadow="sm" p="md" radius="md" withBorder>
-                            <Stack gap={0}>
-                                <Text fw={700} size="lg">
-                                    Ronda {gameState.round} de 5
-                                </Text>
-                                <Text size="sm" c="dimmed">
-                                    {5 - gameState.round} ronda
-                                    {5 - gameState.round !== 1 ? 's' : ''} restante
-                                    {5 - gameState.round !== 1 ? 's' : ''}
-                                </Text>
-                            </Stack>
-                        </Paper>
+            {/* Mobile Chat Notification */}
+            {isMobile && showChatNotification && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        bottom: '20px',
+                        left: '20px',
+                        right: '20px',
+                        zIndex: 1000,
+                        background: 'rgba(37, 38, 43, 0.95)',
+                        color: 'white',
+                        padding: '12px 16px',
+                        borderRadius: '12px',
+                        fontSize: '14px',
+                        backdropFilter: 'blur(10px)',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        animation: 'slideUp 0.3s ease-out',
+                    }}
+                >
+                    <IconMessageCircle size="1rem" />
+                    <Text 
+                        size="sm" 
+                        style={{ 
+                            flex: 1, 
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        {lastMessagePreview}
+                    </Text>
+                </div>
+            )}
 
-                        {/* TIMER - Show when backend sends timer */}
-                        {gameState.timeLeft > 0 && (
-                            <Timer seconds={gameState.timeLeft} phase={gameState.phase} />
-                        )}
-                    </Stack>
-
-                    <Chat nickname={nickname} />
-
-                    {/* Bottom section */}
-                    <Stack>
-                        <Button
-                            variant="outline"
-                            color="blue"
-                            fullWidth
-                            leftSection={<IconUsers size="1rem" />}
-                            onClick={handleViewPlayers}
-                            loading={isLoadingPlayers}
-                        >
-                            Ver integrantes
-                        </Button>
+            {isMobile ? (
+                <>
+                    {/* Mobile top strip with chat button */}
+                    <div className={styles.mobile_top_strip}>
                         <Button
                             variant="filled"
-                            color="red"
-                            fullWidth
-                            onClick={handleLeaveGame}
-                            leftSection={<IconX size="1rem" />}
+                            size="compact-md"
+                            className={styles.hamburger_button}
+                            onClick={handleMobilePanelOpen}
+                            style={{ position: 'relative' }}
                         >
-                            Abandonar partida
+                            <IconMessage size="1.2rem" />
+                            {unreadMessageCount > 0 && (
+                                <div
+                                    style={{
+                                        position: 'absolute',
+                                        top: '2px',
+                                        right: '2px',
+                                        background: '#ff6b6b',
+                                        color: 'white',
+                                        borderRadius: '50%',
+                                        width: '18px',
+                                        height: '18px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '10px',
+                                        fontWeight: 'bold',
+                                        minWidth: '18px',
+                                        border: '2px solid white',
+                                        boxSizing: 'border-box',
+                                    }}
+                                >
+                                    {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+                                </div>
+                            )}
                         </Button>
+                    </div>
+
+                    {/* Spacer to prevent content underlap with fixed top strip */}
+                    <div className={styles.mobile_content_spacer} />
+
+                    {/* Top: Round info (moved from panel) */}
+                    <div className={styles.top_bar}>
+                        {5 - gameState.round !== 0 &&                        
+                            <Paper shadow="sm" p="md" radius="md" withBorder bg="#ffece8">
+                                <Stack gap={10}>
+                                    <Text fw={700} size="lg">
+                                        Ronda {gameState.round} de 5
+                                    </Text>
+                                    <Text size="sm" c="dimmed">
+                                        {5 - gameState.round} ronda
+                                        {5 - gameState.round !== 1 ? 's' : ''} restante
+                                        {5 - gameState.round !== 1 ? 's' : ''}
+                                    </Text>
+                                </Stack>
+                            </Paper>
+                        }
+
+
+                        {/* TIMER below round info */}
+                        {gameState.timeLeft > 0 && (
+                            <Box mt="sm">
+                                <Timer seconds={gameState.timeLeft} phase={gameState.phase} />
+                            </Box>
+                        )}
+                    </div>
+
+                    {/* Main content centered and stacked */}
+                    <div className={styles.main_mobile_content}>{renderPhaseContent()}</div>
+
+                    {/* Removed floating hamburger; now in the sticky top strip */}
+
+                    {/* Collapsible overlay panel */}
+                    <Drawer
+                        opened={mobilePanelOpen}
+                        onClose={() => setMobilePanelOpen(false)}
+                        position="left"
+                        size="85%"
+                        overlayProps={{ opacity: 0.55, blur: 2 }}
+                        zIndex={1500}
+                        title={
+                            <Text fw={700} className={styles.drawer_title}>
+                                Chat
+                            </Text>
+                        }
+                        classNames={{
+                            content: styles.drawer_content,
+                            header: styles.drawer_header,
+                        }}
+                    >
+                        <Box style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+                            <Box style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+                                <Chat nickname={nickname} />
+                            </Box>
+                            <Stack mt="md">
+                                <Button
+                                    variant="outline"
+                                    color="blue"
+                                    fullWidth
+                                    leftSection={<IconUsers size="1rem" />}
+                                    onClick={handleViewPlayers}
+                                    loading={isLoadingPlayers}
+                                >
+                                    Ver integrantes
+                                </Button>
+                                <Button
+                                    variant="filled"
+                                    color="red"
+                                    fullWidth
+                                    onClick={handleLeaveGame}
+                                    leftSection={<IconX size="1rem" />}
+                                >
+                                    Abandonar partida
+                                </Button>
+                            </Stack>
+                        </Box>
+                    </Drawer>
+                </>
+            ) : (
+                <Flex gap="md" style={{ height: '100%', overflow: 'hidden' }}>
+                    {/* LEFT COLUMN */}
+                    <Flex w={350} direction="column" justify="space-between" p="md" bg="#ffece8" style={{ height: '100%', overflow: 'hidden' }}>
+                        {/* Top section */}
+                        <Stack gap="md">
+                            {/* ROUND COUNTER - Show when not in final round */}
+                            {5 - gameState.round !== 0 && (
+                                <Paper shadow="sm" p="md" radius="md" withBorder bg="#ffece8">
+                                    <Stack gap={10}>
+                                        <Text fw={700} size="lg">
+                                            Ronda {gameState.round} de 5
+                                        </Text>
+                                        <Text size="sm" c="dimmed">
+                                            {5 - gameState.round} ronda
+                                            {5 - gameState.round !== 1 ? 's' : ''} restante
+                                            {5 - gameState.round !== 1 ? 's' : ''}
+                                        </Text>
+                                    </Stack>
+                                </Paper>
+                            )}
+
+                            {/* TIMER - Show when backend sends timer */}
+                            {gameState.timeLeft > 0 && (
+                                <Timer seconds={gameState.timeLeft} phase={gameState.phase} />
+                            )}
+                        </Stack>
+
+                        <Chat nickname={nickname} />
+
+                        {/* Bottom section */}
+                        <Stack>
+                            <Button
+                                variant="outline"
+                                color="blue"
+                                fullWidth
+                                leftSection={<IconUsers size="1rem" />}
+                                onClick={handleViewPlayers}
+                                loading={isLoadingPlayers}
+                            >
+                                Ver integrantes
+                            </Button>
+                            <Button
+                                variant="filled"
+                                color="red"
+                                fullWidth
+                                onClick={handleLeaveGame}
+                                leftSection={<IconX size="1rem" />}
+                            >
+                                Abandonar partida
+                            </Button>
+                        </Stack>
+                    </Flex>
+
+                    {/* RIGHT COLUMN */}
+                    <Stack p="md" gap="md" style={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
+                        {/* SELECTED HINTS - Moved from sidebar to main area */}
+
+                        {renderPhaseContent()}
                     </Stack>
                 </Flex>
-
-                {/* RIGHT COLUMN */}
-                <Stack p="md" gap="md" style={{ flexGrow: 1 }}>
-                    {/* SELECTED HINTS - Moved from sidebar to main area */}
-
-                    {renderPhaseContent()}
-                </Stack>
-            </Flex>
+            )}
 
             {/* Players Modal */}
             {showPlayersModal && (

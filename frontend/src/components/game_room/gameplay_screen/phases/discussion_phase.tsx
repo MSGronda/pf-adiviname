@@ -1,9 +1,10 @@
-import React from 'react';
-import { Text, Stack, Alert, Paper } from '@mantine/core';
+import { Alert, Box, Paper, Stack, Tabs, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { IconMessages } from '@tabler/icons-react';
+import type React from 'react';
+import type { GameCardProps } from '../../../../types/game';
 import CardGrid from '../../../card_grid/card_grid';
 import HintHistory from './hint_history';
-import type { GameCardProps } from '../../../../types/game';
 
 interface DiscussionPhaseProps {
     currentHint: string;
@@ -12,6 +13,8 @@ interface DiscussionPhaseProps {
     cards: GameCardProps[];
     selectedHints: string[];
     deckHints: Array<{ hint1: string; hint2: string }>;
+    mobileActiveTab?: string;
+    onMobileTabChange?: (tab: string | null) => void;
 }
 
 const DiscussionPhase: React.FC<DiscussionPhaseProps> = ({
@@ -21,15 +24,62 @@ const DiscussionPhase: React.FC<DiscussionPhaseProps> = ({
     cards,
     selectedHints,
     deckHints,
+    mobileActiveTab = 'hints',
+    onMobileTabChange,
 }) => {
-  console.log(currentHintPair)
-  // console.log('DiscussionPhase: Received cards:', cards);
-  // console.log('DiscussionPhase: Cards length:', cards?.length);
-  // console.log('DiscussionPhase: First card:', cards?.[0]);
+    console.log(currentHintPair);
+    // console.log('DiscussionPhase: Received cards:', cards);
+    // console.log('DiscussionPhase: Cards length:', cards?.length);
+    // console.log('DiscussionPhase: First card:', cards?.[0]);
+
+    const isMobile = useMediaQuery('(max-width: 768px)');
+
+    if (isMobile) {
+        return (
+            <Stack gap="sm">
+                <Tabs value={mobileActiveTab} onChange={onMobileTabChange} keepMounted={false}>
+                    <Tabs.List grow>
+                        <Tabs.Tab value="hints">Pistas</Tabs.Tab>
+                        <Tabs.Tab value="cards">Cartas</Tabs.Tab>
+                    </Tabs.List>
+                    <Tabs.Panel value="hints">
+                        <Stack gap="sm" mt="sm">
+                            <HintHistory
+                                selectedHints={selectedHints}
+                                deckHints={deckHints}
+                                currentRound={round}
+                            />
+                            <Alert
+                                icon={<IconMessages size="1rem" />}
+                                title="¡Tiempo de discusión!"
+                                color="green"
+                            >
+                                <Text size="sm">
+                                    El Game Master seleccionó la pista:{' '}
+                                    <strong>"{currentHint}"</strong>
+                                </Text>
+                                <Text size="sm" mt="xs">
+                                    Discute con tu equipo qué cartas NO coinciden con esta pista.
+                                </Text>
+                            </Alert>
+                        </Stack>
+                    </Tabs.Panel>
+                    <Tabs.Panel value="cards">
+                        <Box mt="sm">
+                            <CardGrid
+                                cards={cards}
+                                selectedCardIds={new Set()}
+                                onCardClick={() => {}}
+                            />
+                        </Box>
+                    </Tabs.Panel>
+                </Tabs>
+            </Stack>
+        );
+    }
 
     return (
         <Stack gap="md">
-            {/* Mostrar el historial completo de todas las hints seleccionadas */}
             <HintHistory selectedHints={selectedHints} deckHints={deckHints} currentRound={round} />
             <Alert icon={<IconMessages size="1rem" />} title="¡Tiempo de discusión!" color="green">
                 <Text size="sm">
@@ -40,8 +90,17 @@ const DiscussionPhase: React.FC<DiscussionPhaseProps> = ({
                 </Text>
             </Alert>
 
-            <Paper shadow="sm" p="md" radius="md" withBorder>
-                <Text fw={700} size="lg" mb="md">
+            <Paper 
+                shadow="sm" 
+                p="md" 
+                radius="md" 
+                withBorder 
+                style={{ 
+                    width: isMobile ? '100%' : 'fit-content', 
+                    margin: isMobile ? 0 : '0 auto'
+                }}
+            >
+                <Text fw={700} size="lg" mb="md" ta={isMobile ? 'left' : 'center'}>
                     Cartas del mazo
                 </Text>
                 <CardGrid

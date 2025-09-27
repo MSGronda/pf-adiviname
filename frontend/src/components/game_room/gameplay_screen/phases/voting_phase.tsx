@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
-import { Paper, Text, Stack, Alert } from '@mantine/core';
+import { Alert, Box, Paper, Stack, Tabs, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { IconCheckbox } from '@tabler/icons-react';
+import type React from 'react';
+import { useMemo } from 'react';
+import type { GameCardProps } from '../../../../types/game';
 import CardGrid from '../../../card_grid/card_grid';
 import HintHistory from './hint_history';
-import type { GameCardProps } from '../../../../types/game';
 
 interface VotingPhaseProps {
     cards: GameCardProps[];
@@ -16,6 +18,8 @@ interface VotingPhaseProps {
     isGameMaster?: boolean;
     selectedHints: string[];
     deckHints: Array<{ hint1: string; hint2: string }>;
+    mobileActiveTab?: string;
+    onMobileTabChange?: (tab: string | null) => void;
 }
 
 const VotingPhase: React.FC<VotingPhaseProps> = ({
@@ -29,16 +33,19 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
     isGameMaster = false,
     selectedHints,
     deckHints,
+    mobileActiveTab = 'hints',
+    onMobileTabChange,
 }) => {
-  console.log(currentHintPair);
-  // console.log('VotingPhase: Received cards:', cards);
-  // console.log('VotingPhase: Cards length:', cards?.length);
-  // console.log('VotingPhase: First card:', cards?.[0]);
-  // console.log('VotingPhase: yourVotes:', yourVotes);
-  // console.log('VotingPhase: votes:', votes);
-  // console.log('VotingPhase: isGameMaster:', isGameMaster);
+    console.log(currentHintPair);
+    // console.log('VotingPhase: Received cards:', cards);
+    // console.log('VotingPhase: Cards length:', cards?.length);
+    // console.log('VotingPhase: First card:', cards?.[0]);
+    // console.log('VotingPhase: yourVotes:', yourVotes);
+    // console.log('VotingPhase: votes:', votes);
+    // console.log('VotingPhase: isGameMaster:', isGameMaster);
 
     const selectedCardIds = useMemo(() => new Set(yourVotes || []), [yourVotes]);
+    const isMobile = useMediaQuery('(max-width: 768px)');
 
     // Prevent voting until yourVotes is loaded (not null/undefined)
     const votesLoaded = Array.isArray(yourVotes);
@@ -73,18 +80,80 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
         };
     });
 
+    if (isMobile) {
+        return (
+            <Stack gap="sm">
+                <Tabs value={mobileActiveTab} onChange={onMobileTabChange} keepMounted={false}>
+                    <Tabs.List grow>
+                        <Tabs.Tab value="hints">Pistas</Tabs.Tab>
+                        <Tabs.Tab value="cards">Cartas</Tabs.Tab>
+                    </Tabs.List>
+                    <Tabs.Panel value="hints">
+                        <Stack gap="sm" mt="sm">
+                            <HintHistory
+                                selectedHints={selectedHints}
+                                deckHints={deckHints}
+                                currentRound={round}
+                            />
+                            {!isGameMaster ? (
+                                <Alert
+                                    icon={<IconCheckbox size="1rem" />}
+                                    title="¡Hora de votar!"
+                                    color="orange"
+                                >
+                                    <Text size="sm">
+                                        Pista actual: <strong>"{currentHint}"</strong>
+                                    </Text>
+                                    <Text size="sm" mt="xs">
+                                        Selecciona las cartas que crees que NO coinciden con la
+                                        pista.
+                                    </Text>
+                                </Alert>
+                            ) : null}
+                        </Stack>
+                    </Tabs.Panel>
+                    <Tabs.Panel value="cards">
+                        <Box mt="sm">
+                            <CardGrid
+                                cards={cardsWithVotes}
+                                selectedCardIds={selectedCardIds}
+                                onCardClick={handleCardClick}
+                                disabled={isGameMaster || !votesLoaded}
+                            />
+                            {!votesLoaded && (
+                                <Alert color="gray" title="Cargando votos...">
+                                    <Text size="sm">
+                                        Esperando sincronización de tus votos. Por favor espera.
+                                    </Text>
+                                </Alert>
+                            )}
+                        </Box>
+                    </Tabs.Panel>
+                </Tabs>
+
+                <Paper shadow="sm" p="md" radius="md" withBorder>
+                    <Text fw={700} size="sm" mb="xs">
+                        Votos actuales:
+                    </Text>
+                    <Stack gap="xs">
+                        {Object.entries(votes).map(([nickname, cardIds]) => (
+                            <Text key={nickname} size="sm" c="dimmed">
+                                <strong>{nickname}:</strong> {cardIds.length} carta
+                                {cardIds.length !== 1 ? 's' : ''} seleccionada
+                                {cardIds.length !== 1 ? 's' : ''}
+                            </Text>
+                        ))}
+                    </Stack>
+                </Paper>
+            </Stack>
+        );
+    }
+
     return (
         <Stack gap="md">
             {/* Mostrar el historial completo de todas las hints seleccionadas */}
             <HintHistory selectedHints={selectedHints} deckHints={deckHints} currentRound={round} />
-            {isGameMaster ? (
-                <Alert icon={<IconCheckbox size="1rem" />} title="Eres el Game Master" color="blue">
-                    <Text size="sm">
-                        Como Game Master, no puedes votar cartas. Observa cómo votan los demás
-                        jugadores.
-                    </Text>
-                </Alert>
-            ) : (
+            {!isGameMaster ? (
                 <Alert icon={<IconCheckbox size="1rem" />} title="¡Hora de votar!" color="orange">
                     <Text size="sm">
                         Pista actual: <strong>"{currentHint}"</strong>
@@ -93,10 +162,19 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
                         Selecciona las cartas que crees que NO coinciden con la pista.
                     </Text>
                 </Alert>
-            )}
+            ) : null}
 
-            <Paper shadow="sm" p="md" radius="md" withBorder>
-                <Text fw={700} size="lg" mb="md">
+            <Paper 
+                shadow="sm" 
+                p="md" 
+                radius="md" 
+                withBorder 
+                style={{ 
+                    width: isMobile ? '100%' : 'fit-content', 
+                    margin: isMobile ? 0 : '0 auto'
+                }}
+            >
+                <Text fw={700} size="lg" mb="md" ta={isMobile ? 'left' : 'center'}>
                     Cartas del mazo
                 </Text>
                 <CardGrid
@@ -114,7 +192,16 @@ const VotingPhase: React.FC<VotingPhaseProps> = ({
                 )}
             </Paper>
 
-            <Paper shadow="sm" p="md" radius="md" withBorder>
+            <Paper 
+                shadow="sm" 
+                p="md" 
+                radius="md" 
+                withBorder
+                style={{ 
+                    width: isMobile ? '100%' : 'fit-content', 
+                    margin: isMobile ? 0 : '0 auto'
+                }}
+            >
                 <Text fw={700} size="sm" mb="xs">
                     Votos actuales:
                 </Text>

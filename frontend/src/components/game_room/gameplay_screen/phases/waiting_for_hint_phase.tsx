@@ -1,6 +1,6 @@
-import React from 'react';
-import { Paper, Text, Stack, Alert, Badge, Group, Loader } from '@mantine/core';
+import { Alert, Loader, Paper, Stack, Text } from '@mantine/core';
 import { IconClock } from '@tabler/icons-react';
+import React from 'react';
 
 interface WaitingForHintPhaseProps {
     gameMasterNickname: string;
@@ -26,22 +26,13 @@ const WaitingForHintPhase: React.FC<WaitingForHintPhaseProps> = ({
                     El Game Master <strong>{gameMasterNickname}</strong> está seleccionando una
                     pista.
                 </Text>
-                <Text size="sm" mt="xs">
+                <Text size="sm" mt="xs" visibleFrom="sm">
                     ¡Mantén la calma! Pronto comenzará la discusión.
                 </Text>
             </Alert>
 
             <Paper shadow="sm" p="md" radius="md" withBorder style={{ maxWidth: '500px' }}>
                 <Stack gap="xs" align="center">
-                    <Group justify="space-between" align="center" w="100%">
-                        <Text fw={700} size="md">
-                            Ronda {round} de 5
-                        </Text>
-                        <Badge color="blue" size="lg">
-                            {5 - round} ronda{5 - round !== 1 ? 's' : ''} restante
-                            {5 - round !== 1 ? 's' : ''}
-                        </Badge>
-                    </Group>
                     <Loader size="md" />
                     <Text size="sm" c="dimmed" ta="center">
                         Preparando nueva pista...
