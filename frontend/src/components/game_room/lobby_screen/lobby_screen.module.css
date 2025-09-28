@@ -113,6 +113,22 @@
     opacity: 0.5;
 }
 
+.change_deck_button {
+    background-color: #dc4925 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    margin-left: 1rem;
+}
+.change_deck_button:hover,
+.change_deck_button:focus,
+.change_deck_button:focus-visible {
+    outline: 2px solid black !important;
+    box-shadow: none !important;
+}
+.change_deck_button:disabled {
+    opacity: 0.5;
+}
+
 .tabs_container {
     display: flex;
     justify-content: center;
@@ -187,6 +203,14 @@
 }
 
 @media (max-width: 768px) {
+    .row {
+        flex-direction: column;
+    }
+
+    .change_deck_button {
+        margin-left: 0;
+        margin-top: 1rem;
+    }
     .content {
         padding: 1.25rem 0;
         gap: 1.25rem;
