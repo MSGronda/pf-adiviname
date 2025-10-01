@@ -35,6 +35,28 @@
     gap: 0.5rem;
 }
 
+.code_chip {
+    background-color: #dc4925;
+    color: #ffffff;
+    font-weight: 700;
+    border-radius: 9999px;
+    padding: 0.5rem 0.75rem 0.5rem 0.75rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.code_label {
+    opacity: 0.95;
+}
+
+.code_value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    letter-spacing: 0.4px;
+}
+
 .copy_button {
     color: gray !important;
     background: transparent !important;
@@ -152,6 +174,40 @@
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
+.mobile_actions_bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: transparent;
+    border-top: none;
+    box-shadow: none;
+    z-index: 1500;
+}
+
+.mobile_actions_left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.mobile_actions_bar .floating_info {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.code_chip .copy_button {
+    color: #ffffff !important;
+    padding: 0.25rem !important;
+}
+
 /* Modal theming */
 .instructionsModalContent {
     background-color: #fff7f4;
@@ -212,7 +268,7 @@
         margin-top: 1rem;
     }
     .content {
-        padding: 1.25rem 0;
+        padding: 1.25rem 0 5rem 0; /* extra bottom space for fixed actions bar */
         gap: 1.25rem;
     }
 
@@ -260,6 +316,11 @@
 
     .share_text {
         text-align: center;
+        padding: 0 1rem;
+    }
+
+    .share_line {
+        display: block;
     }
 
     .tabs_container {
@@ -269,11 +330,16 @@
     }
 
     .mobile_info_bar {
-        width: 100%;
-        display: flex;
-        justify-content: flex-end;
-        padding: 0 1rem 1rem 1rem;
-        box-sizing: border-box;
+        display: none; /* replaced by mobile_actions_bar */
+    }
+
+    .start_div,
+    .leave_div {
+        display: none;
+    }
+
+    .mobile_actions_left .start_button {
+        width: auto;
     }
 }
 

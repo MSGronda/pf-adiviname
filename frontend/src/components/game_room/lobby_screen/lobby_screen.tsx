@@ -2,16 +2,16 @@ import { ActionIcon, Button, Card, Modal, Tabs, Text, Tooltip } from '@mantine/c
 import { useMediaQuery } from '@mantine/hooks';
 import { IconCopy, IconInfoCircle } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
+import type { DeckDTO } from '../../../services/dtos/deck_dtos';
+import { useSocket } from '../../../web_sockets/socketProvider';
+import { WSEvents } from '../../../web_sockets/WSEvents';
+import ChangeDeckModal from '../../change_deck/change_deck';
+import { DeckCard } from '../../deck_card/deck_card';
 import SimpleHeader from '../../simple_header/simple_header';
 import LobbyUserList from '../../user_lobby_item/lobby_user_list';
 import { type LobbyUser } from '../../user_lobby_item/user_lobby_item';
 import Chat from '../chat/chat';
-import { useSocket } from '../../../web_sockets/socketProvider';
-import { WSEvents } from '../../../web_sockets/WSEvents';
 import styles from './lobby_screen.module.css';
-import { DeckCard } from '../../deck_card/deck_card';
-import type { DeckDTO } from '../../../services/dtos/deck_dtos';
-import ChangeDeckModal from '../../change_deck/change_deck';
 
 
 interface LobbyProps {
@@ -113,25 +113,27 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, deck, onStartGame, onL
                         Sala de Espera
                     </Text>
                     <div className={styles.code_container}>
-                        <Text fw={700} c="gray" className={styles.code_text}>
-                            Código: {code}
-                        </Text>
-                        <Tooltip
-                            label={showCopiedTooltip ? '¡Copiado!' : 'Copiar código'}
-                            withArrow
-                        >
-                            <Button
-                                variant="subtle"
-                                size="md"
-                                onClick={copyToClipboard}
-                                className={styles.copy_button}
+                        <div className={styles.code_chip}>
+                            <span className={styles.code_label}>Código:</span>
+                            <span className={styles.code_value}>{code}</span>
+                            <Tooltip
+                                label={showCopiedTooltip ? '¡Copiado!' : 'Copiar código'}
+                                withArrow
                             >
-                                <IconCopy size={20} />
-                            </Button>
-                        </Tooltip>
+                                <Button
+                                    variant="subtle"
+                                    size="md"
+                                    onClick={copyToClipboard}
+                                    className={styles.copy_button}
+                                >
+                                    <IconCopy size={20} />
+                                </Button>
+                            </Tooltip>
+                        </div>
                     </div>
                     <Text fw={500} c="gray" size="md" className={styles.share_text}>
-                        ¡Compartí este código con tus amigos para que se unan!
+                        <span className={styles.share_line}>¡Compartí este código</span>
+                        <span className={styles.share_line}>con tus amigos para que se unan!</span>
                     </Text>
                     <br />
                     <Text fw={500} c="gray" size="md">
@@ -247,7 +249,26 @@ const LobbyScreen: React.FC<LobbyProps> = ({ code, users, deck, onStartGame, onL
                     </div>
                 </div>
                 {isMobile && (
-                    <div className={styles.mobile_info_bar}>
+                    <div className={styles.mobile_actions_bar}>
+                        <div className={styles.mobile_actions_left}>
+                            {isAdmin && (
+                                <Button
+                                    onClick={onStartGame}
+                                    className={styles.start_button}
+                                    disabled={users.length < 2}
+                                >
+                                    Iniciar Juego
+                                </Button>
+                            )}
+                            <Button
+                                onClick={onLeaveGame}
+                                className={styles.leave_button}
+                                color="red"
+                                variant="outline"
+                            >
+                                {isAdmin ? 'Terminar sala' : 'Abandonar sala'}
+                            </Button>
+                        </div>
                         <ActionIcon
                             variant="filled"
                             size="xl"
