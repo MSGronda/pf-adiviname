@@ -1,0 +1,270 @@
+.content {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background-color: #ffe9e4;
+    padding: 1.25rem 0 5rem 0; /* extra bottom space for fixed actions bar */
+    gap: 1.25rem;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.texts {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-top: 1rem;
+    z-index: 1;
+}
+
+.code_container {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+}
+
+.code_chip {
+    background-color: #dc4925;
+    color: #ffffff;
+    font-weight: 800;
+    border-radius: 9999px;
+    padding: 0.5rem 0.75rem 0.5rem 0.75rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+}
+
+.code_label {
+    opacity: 0.95;
+    font-size: 1rem;
+}
+
+.copy_button {
+    color: #ffffff !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0.25rem !important;
+    min-width: auto !important;
+    width: auto !important;
+    height: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.copy_button:hover {
+    background-color: rgba(128, 128, 128, 0.1) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.copy_button:focus,
+.copy_button:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-around;
+}
+
+.main_section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+}
+
+.info {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    padding: 0 1rem;
+}
+
+.change_deck_button {
+    background-color: #dc4925 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    margin-left: 0;
+    margin-top: 1rem;
+}
+.change_deck_button:hover,
+.change_deck_button:focus,
+.change_deck_button:focus-visible {
+    outline: 2px solid black !important;
+    box-shadow: none !important;
+}
+.change_deck_button:disabled {
+    opacity: 0.5;
+}
+
+.tabs_container {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    max-width: 17rem;
+    margin: 0 auto;
+    /* Fix panel height so Chat and Players do not collapse */
+    height: 24rem;
+}
+
+/* Make panel fill the fixed height and provide an inner wrapper */
+.tabs_panel {
+    height: 100%;
+}
+
+.panel_body {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.mobile_actions_bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: env(safe-area-inset-bottom, 0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: transparent;
+    border-top: none;
+    box-shadow: none;
+    z-index: 1500;
+}
+
+.mobile_actions_left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.mobile_actions_left .start_button {
+    width: auto;
+    background-color: #dc4925 !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+.mobile_actions_left .start_button:hover,
+.mobile_actions_left .start_button:focus,
+.mobile_actions_left .start_button:focus-visible {
+    outline: 2px solid black !important;
+    box-shadow: none !important;
+}
+.mobile_actions_left .start_button:disabled {
+    opacity: 0.5;
+}
+
+.leave_button {
+    outline: none !important;
+    box-shadow: none !important;
+}
+.leave_button:hover,
+.leave_button:focus,
+.leave_button:focus-visible {
+    outline: 2px solid black !important;
+    box-shadow: none !important;
+}
+
+.floating_info {
+    background-color: #dc4925 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    position: absolute !important;
+    right: 0.75rem !important;
+    left: auto !important;
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translateY(-50%) !important;
+    z-index: 2000;
+}
+
+/* Modal theming */
+.instructionsModalContent {
+    background-color: #fff7f4;
+    border: 1px solid rgba(220, 73, 37, 0.25);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 520px !important;
+    margin: 0 !important;
+}
+
+.instructionsModalInner {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 1rem !important;
+}
+
+.instructionsModalHeader {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.instructionsModalTitle {
+    color: #dc4925;
+    font-weight: 800;
+}
+
+.instructionsModalBody {
+    padding-top: 0.5rem;
+}
+
+.instructions_modal {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.instructions_modal h4 {
+    margin: 0 0 0.5rem 0;
+    color: #dc4925;
+}
+
+.instructions_modal span {
+    display: block;
+    margin-bottom: 0.3rem;
+    line-height: 1.4;
+}
+
+.instructions_modal_slideshow {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+/* Very small devices: prioritize essentials */
+@media (max-width: 480px) {
+    .content {
+        padding: 1rem 0;
+        gap: 1rem;
+    }
+
+    .copy_button {
+        padding: 0.5rem !important;
+    }
+}

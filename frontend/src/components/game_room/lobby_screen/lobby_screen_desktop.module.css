@@ -1,0 +1,301 @@
+.content {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background-color: #ffe9e4;
+    padding: 3rem 0; /* more spacing */
+    gap: 3rem; /* more spacing */
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.texts {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+}
+
+.code_container {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.code_chip {
+    background-color: #dc4925;
+    color: #ffffff;
+    font-weight: 800;
+    border-radius: 9999px;
+    padding: 0.85rem 1.25rem 0.85rem 1.25rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    font-size: 1.25rem;
+}
+
+.code_label {
+    opacity: 0.95;
+    font-size: 1.1em;
+}
+
+.copy_button {
+    color: #ffffff !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0.5rem 0.65rem !important;
+    min-width: auto !important;
+    width: auto !important;
+    height: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.copy_button:hover {
+    background-color: rgba(128, 128, 128, 0.1) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.copy_button:focus,
+.copy_button:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start; /* keep content tight, no extra side spacing */
+    gap: 1rem; /* more spacing */
+}
+
+.main_section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem; /* tighter spacing to bring deck closer to chat */
+    width: 100%;
+}
+
+.info {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2.5rem; /* increased vertical spacing around main section */
+    width: 80%;
+    height: auto;
+    z-index: 1;
+}
+
+/* Desktop actions row under code */
+.actions_row {
+    display: flex;
+    gap: 1rem;
+    margin-top: 0.5rem;
+}
+
+.start_button {
+    background-color: #dc4925 !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+.start_button:hover,
+.start_button:focus,
+.start_button:focus-visible {
+    outline: 2px solid black !important;
+    box-shadow: none !important;
+}
+.start_button:disabled {
+    opacity: 0.5;
+}
+
+.leave_button {
+    outline: none !important;
+    box-shadow: none !important;
+}
+.leave_button:hover,
+.leave_button:focus,
+.leave_button:focus-visible {
+    outline: 2px solid black !important;
+    box-shadow: none !important;
+}
+
+.change_deck_button {
+    background-color: #dc4925 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    margin-left: 1rem;
+}
+.change_deck_button:hover,
+.change_deck_button:focus,
+.change_deck_button:focus-visible {
+    outline: 2px solid black !important;
+    box-shadow: none !important;
+}
+.change_deck_button:disabled {
+    opacity: 0.5;
+}
+
+.tabs_container {
+    display: flex;
+    justify-content: center;
+}
+
+.tabs_and_instructions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1.75rem; /* more spacing */
+    align-items: start;
+}
+
+.floating_info {
+    background-color: #dc4925 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    z-index: 1600;
+}
+
+/* Deck selection container to mirror bordered chat/players area */
+.deck_selection_container {
+    display: flex; /* shrink to content width */
+    flex-direction: column;
+    align-items: center;
+    width: auto;
+    max-width: none;
+    gap: 1rem;
+    border: 1px solid #dc4925; /* thinner than chat/players */
+    border-radius: 12px;
+    padding: 0.5rem; /* lighter padding so it feels less bulky */
+    margin: 0 auto; /* centered by parent flex align-items as well */
+}
+
+/* Ensure deck and chat/players containers align in outer width */
+.deck_selection_container,
+.side_by_side_container {
+    box-sizing: border-box;
+}
+
+/* Equal-height panels layout */
+/* Single bordered container wrapping both columns */
+.side_by_side_container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    width: 100%;
+    max-width: 860px; /* reduce overall width so columns are not too wide */
+    border: 2px solid #dc4925;
+    border-radius: 16px;
+    padding: 1rem; /* spacing inside the bordered area */
+    margin: 0 auto; /* keep container centered */
+    align-items: stretch;
+}
+
+.players_column,
+.chat_column {
+    display: flex;
+    height: 28rem;
+}
+
+.players_column > * {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.chat_column > * {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Modal centering fix: ensure proper viewport centering */
+.instructionsModalInner {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+/* Modal theming */
+.instructionsModalContent {
+    background-color: #fff7f4;
+    border: 1px solid rgba(220, 73, 37, 0.25);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    max-height: 80vh;
+    overflow: auto;
+}
+
+.instructionsModalHeader {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.instructionsModalTitle {
+    color: #dc4925;
+    font-weight: 800;
+}
+
+.instructionsModalBody {
+    padding-top: 0.5rem;
+}
+
+.instructions_modal_slideshow {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.instructions_modal {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.instructions_modal h4 {
+    margin: 0 0 0.5rem 0;
+    color: #dc4925;
+}
+
+.instructions_modal span {
+    display: block;
+    margin-bottom: 0.3rem;
+    line-height: 1.4;
+}
+
+/* Responsive layout for desktop sizes */
+@media (max-width: 1024px) {
+    .content {
+        padding: 1.5rem 0;
+        gap: 1.5rem;
+    }
+
+    .texts {
+        padding-top: 1.5rem;
+    }
+
+    .info {
+        width: 95%;
+        gap: 1.25rem;
+    }
+}
+
+/* Medium layout: show tabs + instructions side-by-side */
+@media (min-width: 769px) and (max-width: 1349px) {
+    .info {
+        width: 95%;
+    }
+
+    .tabs_and_instructions {
+        grid-template-columns: 1fr 22rem;
+    }
+}

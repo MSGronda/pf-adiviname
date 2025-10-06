@@ -1,0 +1,66 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.mediaArea {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.image {
+    width: 100%;
+    height: auto;
+    max-height: 50vh;
+    object-fit: contain;
+    border-radius: 12px;
+    border: 1px solid rgba(220, 73, 37, 0.25);
+    background: #fff;
+}
+
+.textArea {
+    width: 100%;
+}
+
+.text {
+    display: block;
+    margin-top: 0.25rem;
+}
+
+.controls {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    flex: 1 1 auto;
+}
+
+.progressFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.counter {
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .image {
+        max-height: 45vh;
+        border-radius: 10px;
+    }
+}
+
+

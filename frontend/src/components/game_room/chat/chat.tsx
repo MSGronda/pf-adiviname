@@ -21,11 +21,11 @@ const Chat: React.FC<ChatProps> = ({ nickname }) => {
     const [text, setText] = React.useState('');
     const viewport = React.useRef<HTMLDivElement>(null);
 
-    const scrollToBottom = () => {
+    const scrollToBottom = React.useCallback(() => {
         if (viewport.current) {
             viewport.current.scrollTo({ top: viewport.current.scrollHeight, behavior: 'smooth' });
         }
-    };
+    }, []);
 
     React.useEffect(() => {
         if (!socket) {
@@ -56,11 +56,9 @@ const Chat: React.FC<ChatProps> = ({ nickname }) => {
             socket.off(WSEvents.CHAT_HISTORY, handleHistory);
             socket.off(WSEvents.CHAT_MESSAGE_BROADCAST, handleIncoming);
         };
-    }, [socket]);
+    }, [socket, scrollToBottom]);
 
-    React.useEffect(() => {
-        scrollToBottom();
-    }, [messages]);
+    // Scrolling is already handled after history, incoming messages and send()
 
     const send = () => {
         if (!text.trim()) {
@@ -82,16 +80,21 @@ const Chat: React.FC<ChatProps> = ({ nickname }) => {
 
     return (
         <Stack gap="sm" className={styles.chat_container}>
-            <ScrollArea className={styles.messages} viewportRef={viewport} h={350}>
+            <ScrollArea className={styles.messages} viewportRef={viewport}>
                 <Stack gap="xxs" p="xs">
-                    {messages.map((m, idx) => {
+                    {messages.length === 0 && (
+                        <Paper withBorder shadow="xs" p={10} radius="md" style={{ textAlign: 'center' }}>
+                            <Text size="sm" c="dimmed">No hay mensajes aún. ¡Sé el primero en saludar!</Text>
+                        </Paper>
+                    )}
+                    {messages.map((m) => {
                         const isMe =
                             m.senderSocketId && socket?.id
                                 ? m.senderSocketId === socket.id
                                 : m.nickname === nickname;
                         return (
                             <Box
-                                key={idx}
+                                key={`${m.timestamp}-${m.nickname}-${m.text}`}
                                 className={`${styles.message_wrapper} ${
                                     isMe ? styles.my_message : styles.other_message
                                 }`}

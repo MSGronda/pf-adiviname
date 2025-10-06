@@ -7,10 +7,26 @@
 .inner {
     height: 100%;
     display: flex;
-    justify-content: left;
+    justify-content: space-between;
     align-items: center;
+    position: relative;
 }
 
 .text {
     font-size: xx-large !important;
+}
+
+.rightText {
+    font-size: 1.125rem !important;
+}
+
+.centerTitle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.centerTitleText {
+    font-size: 2.5em !important;
 }

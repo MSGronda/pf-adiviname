@@ -24,15 +24,15 @@
 
 .deckOption {
     position: relative;
-    padding: 1rem;
-    padding-top: 1.5rem;
-    padding-bottom: 2.5rem;
+    padding: var(--deck-padding, 1rem);
+    padding-top: var(--deck-padding-top, 1.5rem);
+    padding-bottom: var(--deck-padding-bottom, 2.5rem);
     border: 2px solid #e0e0e0;
     border-radius: 10px;
     cursor: pointer;
     transition: all 0.3s ease;
     background-color: #fafafa;
-    width: 20rem;
+    width: var(--deck-width, 20rem);
     display: flex;
     flex-direction: column;
     justify-content: flex-start;

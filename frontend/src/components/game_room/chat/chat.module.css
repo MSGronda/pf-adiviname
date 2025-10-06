@@ -1,16 +1,16 @@
 .chat_container {
     display: flex;
     flex-direction: column;
+    height: 100%;
 }
 
 .messages {
-    flex-grow: 1;
+    flex: 1 1 auto;
     min-height: 0;
     border-radius: 15px;
     background-color: #ffffff;
-    overflow-y: scroll;
+    overflow-y: auto;
     overflow-x: hidden;
-    max-width: 350px;
 }
 
 .message_wrapper {
@@ -64,6 +64,16 @@
 
 .send_button {
     background-color: #dc4925 !important;
+    color: #ffffff !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.send_button:hover,
+.send_button:focus,
+.send_button:focus-visible {
+    outline: 2px solid black !important;
+    box-shadow: none !important;
 }
 
 .send_button:disabled {

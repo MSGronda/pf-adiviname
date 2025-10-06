@@ -10,15 +10,15 @@ interface LobbyUserListProps {
 
 const LobbyUserList: React.FC<LobbyUserListProps> = ({ users, isCurrentUserAdmin, onKickPlayer }) => {
     return (
-        <Card radius="lg" style={{ minHeight: '20rem', maxHeight: '20rem', overflowY: 'auto' }}>
+        <Card radius="lg" style={{ height: '100%', overflowY: 'auto' }}>
             <Text fw={700} size="lg">
                 Jugadores ({users.length})
             </Text>
             <br />
             <Stack gap="xs">
-                {users.map((user, index) => (
+                {users.map((user) => (
                     <UserLobbyItem
-                        key={index}
+                        key={user.socketId}
                         nickname={user.nickname}
                         isAdmin={user.isAdmin}
                         isPlayer={user.isPlayer}

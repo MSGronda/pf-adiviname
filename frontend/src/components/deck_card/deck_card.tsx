@@ -1,7 +1,7 @@
-import { DeckDetailsModal } from "../deck_details/deck_details";
-import type { DeckDTO } from "../../services/dtos/deck_dtos";
-import styles from './deck_card.module.css';
 import { useState } from "react";
+import type { DeckDTO } from "../../services/dtos/deck_dtos";
+import { DeckDetailsModal } from "../deck_details/deck_details";
+import styles from './deck_card.module.css';
 
 const InfoIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
     <svg
@@ -13,7 +13,10 @@ const InfoIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        role="img"
+        aria-label="Información"
     >
+        <title>Información</title>
         <circle cx="12" cy="12" r="10"></circle>
         <path d="M12 16v-4"></path>
         <path d="M12 8h.01"></path>
@@ -21,18 +24,25 @@ const InfoIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
 );
 
 
-export const DeckCard: React.FC<DeckDTO> = ({ id, title, theme, cards, hints }) => {
+type DeckCardProps = DeckDTO & { compact?: boolean };
+
+export const DeckCard: React.FC<DeckCardProps> = ({ id, title, theme, cards, hints, compact }) => {
     const [modalOpened, setModalOpened] = useState(false);
 
     console.log(cards, hints);
     return (
         <>
-            <div
+            <button
                 key={id}
+                type="button"
                 className={styles.deckOption}
                 onClick={() => setModalOpened(true)}
-            // className={`${styles.deckOption} ${selectedDeck?.id === deck.id ? styles.selected : ''}`}
-            // onClick={() => handleDeckClick(deck)}
+                style={compact ? ({
+                    ['--deck-padding']: '0.75rem',
+                    ['--deck-padding-top']: '1rem',
+                    ['--deck-padding-bottom']: '1.25rem',
+                    ['--deck-width']: '16rem',
+                } as React.CSSProperties) : undefined}
             >
                 <div className={styles.deckHeader}>
                     <h4 className={styles.deckName}>{title}</h4>
@@ -46,7 +56,7 @@ export const DeckCard: React.FC<DeckDTO> = ({ id, title, theme, cards, hints }) 
                     ✓ Seleccionado
                 </div>
             )} */}
-            </div>
+            </button>
 
             <DeckDetailsModal
                 deck={{ id, title, theme, cards, hints }}
