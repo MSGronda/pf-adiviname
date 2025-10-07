@@ -757,7 +757,7 @@ export class Room {
         await gameRoomService.setAttemptingReconnect(this.code, true);
 
         // Broadcast reconnectin attempt event
-        let timeLeft = 10;
+        let timeLeft = 20;
         this.broadcast(WSEvents.ATTEMPTING_RECONNECT, { timeLeft, reason });
 
         this.reconnectionTimeout = setInterval(async () => {
@@ -863,7 +863,7 @@ export class Room {
 
         await gameRoomService.setAttemptingReconnect(this.code, true);
 
-        let timeLeft = 10;
+        let timeLeft = 20;
         const reason = 'El admin se ha desconectado en el lobby';
         this.broadcast(WSEvents.ATTEMPTING_RECONNECT, { timeLeft, reason });
 
