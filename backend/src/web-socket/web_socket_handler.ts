@@ -666,6 +666,7 @@ export class WebSocketHandler {
 
             if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount === 1 || (playerCount > 1 && isGameMaster)) {
                 // End game immediately
+                room.clearTimerIntervals(); // Clear any existing timers
                 await room.endGameDoToInactivity();
             }
 
