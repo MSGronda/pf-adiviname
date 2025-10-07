@@ -12,7 +12,7 @@ export class GeminiService {
 
     constructor() {
         this.genAI = new GoogleGenerativeAI(Environment.gemini.apiKey);
-        this.model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        this.model = this.genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
     }
 
     public async generateCards(request: GeminiRequest): Promise<GeminiResponse> {

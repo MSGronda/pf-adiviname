@@ -71,9 +71,17 @@ const ChangeDeckModal: React.FC<ChangeDeckModalProps> = ({
     onClose();
   };
 
-  const handleDeckCreated = (deck: DeckDTO) => {
-    setDecks(prev => [deck, ...prev]);
-    setCreateOpen(false);
+  const handleDeckCreated = async (deck: DeckDTO) => {
+    // Llamar a save deck
+    try {
+      const response = await DeckService.saveDeck(deck);
+      // Use response.deck to use the saved deck with correct ID
+      setDecks(prev => [response.deck, ...prev]);
+      setCreateOpen(false);
+    } catch (err: any) {
+      const { error_description } = parseBackendError(err);
+      setError(error_description || 'Error al guardar el mazo');
+    }
   };
 
   if (!isOpen) return null;
@@ -83,11 +91,11 @@ const ChangeDeckModal: React.FC<ChangeDeckModalProps> = ({
       <div className={styles.modalBox} onClick={(e) => e.stopPropagation()}>
         <h3 className={styles.sectionTitle}>Selecciona un mazo de cartas o crea uno</h3>
         <div className={styles.row}>
-            <button onClick={onClose} className={styles.backButton}>Cerrar ✕</button>
-            <button onClick={() => setCreateOpen(true)} className={styles.createButton}>+ Crear mazo</button>
+          <button onClick={onClose} className={styles.backButton}>Cerrar ✕</button>
+          <button onClick={() => setCreateOpen(true)} className={styles.createButton}>+ Crear mazo</button>
         </div>
-        <br/>
-        
+        <br />
+
 
         {loading ? (
           <div className={styles.loadingContainer}>

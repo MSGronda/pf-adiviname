@@ -56,6 +56,11 @@ const LobbyScreenMobile: React.FC<LobbyMobileProps> = ({
         }
     };
 
+    useEffect(() => {
+        // To update selected deck when the game room is created
+        setSelectedDeck(deck);
+    }, [deck]);
+
     const handleDeckSelected = (deck: DeckDTO) => {
         setSelectedDeck(deck);
         socket.emit(WSEvents.CHANGE_DECK, { deckId: deck.id });
