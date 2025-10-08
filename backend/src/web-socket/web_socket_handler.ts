@@ -655,20 +655,19 @@ export class WebSocketHandler {
                 return;
             }
 
-            // Delete player's session after using it to see if he is admin
-            await gameRoomService.deleteSession(room.code, sessionId);
-
 
             // check if GM left or only one player left
             const playerCount = await room.getPlayerCount();
             const isGameMaster = await room.isGameMaster(socket);
-            const phase = await gameRoomService.getRoomPhase(room.code);
-
-            if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount === 1 || (playerCount > 1 && isGameMaster)) {
+            const phase = await gameRoomService.getRoomPhase(room.code); 
+            if (state === RoomState.InGame && phase !== GamePhase.GameEnded && (playerCount === 1 || isGameMaster)) {
                 // End game immediately
                 room.clearTimerIntervals(); // Clear any existing timers
                 await room.endGameDoToInactivity();
             }
+
+             // Delete player's session after using it to see if he is admin and/or game master
+            await gameRoomService.deleteSession(room.code, sessionId);
 
             // If room is empty, clean it up
             if (await room.isEmpty()) {
@@ -726,7 +725,7 @@ export class WebSocketHandler {
         // GM or only 1 player in gameplay
         if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount === 1) {
             await room.startReconnectionTimer('No hay suficientes jugadores conectados');
-        } else if (state === RoomState.InGame && phase !== GamePhase.GameEnded && playerCount > 1 && isGameMaster) {
+        } else if (state === RoomState.InGame && phase !== GamePhase.GameEnded && isGameMaster) {
             await room.startReconnectionTimer('El Game Master se ha desconectado');
         }
 
