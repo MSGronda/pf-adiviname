@@ -47,7 +47,7 @@ const InstructionsSlideshow: React.FC<InstructionsSlideshowProps> = ({ slides, s
                 <img className={styles.image} src={current.imageSrc} alt={current.alt || 'Instrucción'} />
             </div>
             <div className={styles.textArea}>
-                <Text className={styles.text}>
+                <Text className={styles.text} mih={"3rem"}>
                     {current.text}
                 </Text>
             </div>
@@ -61,17 +61,8 @@ const InstructionsSlideshow: React.FC<InstructionsSlideshowProps> = ({ slides, s
                     ))}
                 </div>
                 <ActionIcon aria-label="Siguiente" variant="default" size="lg" radius="xl" onClick={goNext} disabled={atEnd}>
-                    <IconChevronRight />
+                    <IconChevronRight/>
                 </ActionIcon>
-            </div>
-            <div className={styles.progressFooter}>
-                <Button variant="subtle" onClick={goPrev} disabled={atStart}>
-                    Anterior
-                </Button>
-                <span className={styles.counter}>{currentIndex + 1} / {slides.length}</span>
-                <Button variant="filled" color="orange" onClick={goNext} disabled={atEnd}>
-                    Siguiente
-                </Button>
             </div>
         </div>
     );

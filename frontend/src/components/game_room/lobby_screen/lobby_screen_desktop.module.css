@@ -299,3 +299,20 @@
         grid-template-columns: 1fr 22rem;
     }
 }
+
+/* Desktop: hard-edged center 2/3 flat color over full image */
+@media (min-width: 1025px) {
+    .content {
+        background:
+            linear-gradient(
+                to right,
+                rgba(255, 233, 228, 0) 0%,
+                rgba(255, 233, 228, 0) 16.6667%, /* left 1/6 transparent */
+                #ffe9e4 16.6667%,                 /* center begins */
+                #ffe9e4 83.3333%,                 /* center ends */
+                rgba(255, 233, 228, 0) 83.3333%, /* right 1/6 transparent */
+                rgba(255, 233, 228, 0) 100%
+            ),
+            url('/images/lobby_background.png') center center / cover no-repeat;
+    }
+}

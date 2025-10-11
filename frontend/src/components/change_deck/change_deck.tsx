@@ -91,8 +91,8 @@ const ChangeDeckModal: React.FC<ChangeDeckModalProps> = ({
       <div className={styles.modalBox} onClick={(e) => e.stopPropagation()}>
         <h3 className={styles.sectionTitle}>Selecciona un mazo de cartas o crea uno</h3>
         <div className={styles.row}>
-          <button onClick={onClose} className={styles.backButton}>Cerrar ✕</button>
           <button onClick={() => setCreateOpen(true)} className={styles.createButton}>+ Crear mazo</button>
+          <button onClick={onClose} className={styles.backButton}>Cerrar ✕</button>
         </div>
         <br />
 
