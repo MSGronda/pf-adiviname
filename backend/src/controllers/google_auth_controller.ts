@@ -39,10 +39,11 @@ export class GoogleAuthController {
                 );
 
                 // Lo seteamos como un HTTP-only cookie
+                // Nota: SameSite 'lax' en desarrollo (cross-origin con http) y 'none' en producción (HTTPS obligatorio)
                 res.cookie('refreshToken', refreshToken, {
                     httpOnly: true,
                     secure: Environment.https,
-                    sameSite: 'strict', // Seguridad
+                    sameSite: (Environment.https ? 'none' : 'lax') as any,
                     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 dias
                 });
 

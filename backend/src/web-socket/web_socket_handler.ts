@@ -737,18 +737,28 @@ export class WebSocketHandler {
         }
 
         if (await room.isEmpty()) {
-            // Sin sockets en room
-            this.logger.info(`Room is empty after disconnect, deleting [roomCode=${room.code}]`);
-            room.clearTimerIntervals(); // Borrar timers antes de eliminar sala
-            this.activeRooms.delete(room.code);
+            // Si la sala está vacía, evaluar si corresponde eliminarla
+            const attempting = await gameRoomService.getAttemptingReconnect(room.code);
 
-            // Check if we should also clean up Redis
-            try {
-                await gameRoomService.deleteRoom(room.code);
-            } catch (error) {
-                this.logger.warn(
-                    `Error checking room state for cleanup after disconnect [roomCode=${room.code}, error=${error}]`
+            if (state === RoomState.Lobby && attempting) {
+                // En lobby y esperando reconexión del admin: no eliminar aún
+                this.logger.info(
+                    `Room is empty but awaiting admin reconnection, skipping delete [roomCode=${room.code}]`
                 );
+            } else {
+                // Sin sockets en room
+                this.logger.info(`Room is empty after disconnect, deleting [roomCode=${room.code}]`);
+                room.clearTimerIntervals(); // Borrar timers antes de eliminar sala
+                this.activeRooms.delete(room.code);
+
+                // Check if we should also clean up Redis
+                try {
+                    await gameRoomService.deleteRoom(room.code);
+                } catch (error) {
+                    this.logger.warn(
+                        `Error checking room state for cleanup after disconnect [roomCode=${room.code}, error=${error}]`
+                    );
+                }
             }
         } else {
             this.logger.info(`Player left room [roomCode=${room.code}, socketId=${socket.id}]`);
