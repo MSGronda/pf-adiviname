@@ -378,7 +378,10 @@ export class WebSocketHandler {
         await gameRoomService.changeDeckId(room.code, deckId.toString());
         await DeckService.storeDeckInRedis(deck);
 
-        room.broadcast(WSEvents.DECK_CHANGED, {deck: deck})
+        // Notify clients of the new deck, and refresh lobby state so UI reflects it
+        room.broadcast(WSEvents.DECK_CHANGED, { deck: deck });
+        socket.emit(WSEvents.LOBBY_STATE, await room.getLobbyState());
+        room.broadcast(WSEvents.LOBBY_STATE, await room.getLobbyState(), socket);
     } 
 
 

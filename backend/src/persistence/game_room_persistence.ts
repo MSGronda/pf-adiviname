@@ -446,7 +446,11 @@ export class GameRoomPersistence {
         const key = this.generateMetaInfoKey(roomCode);
 
         const deckId = await redis.hget(key, 'deckId');
-        return Number(deckId);
+        if (deckId === null || deckId === undefined || deckId === '') {
+            return null;
+        }
+        const num = Number(deckId);
+        return Number.isNaN(num) ? null : num;
     }
 
     public async changeDeckId(roomCode: string, deckId: string) {
