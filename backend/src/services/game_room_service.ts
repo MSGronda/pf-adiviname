@@ -167,6 +167,19 @@ export class GameRoomService {
         return gameRoomPersistence.getHintsCount(roomCode);
     }
 
+    public async setShuffledHints(
+        roomCode: string,
+        hints: Array<{ hint1: string; hint2: string }>
+    ): Promise<void> {
+        return gameRoomPersistence.setShuffledHints(roomCode, hints);
+    }
+
+    public async getShuffledHints(
+        roomCode: string
+    ): Promise<Array<{ hint1: string; hint2: string }> | null> {
+        return gameRoomPersistence.getShuffledHints(roomCode);
+    }
+
     public async generateSecretCardId(roomCode: string): Promise<string> {
         return gameRoomPersistence.generateSecretCardId(roomCode);
     }

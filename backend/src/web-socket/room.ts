@@ -194,12 +194,19 @@ export class Room {
         // Get current game master information
         const gameMasterNickname = await gameRoomService.getCurrentGameMaster(this.code);
 
+        // Use per-room shuffled hints if available
+        const shuffledHints = await gameRoomService.getShuffledHints(this.code);
+        const deckWithShuffledHints = {
+            ...deck,
+            hints: shuffledHints && shuffledHints.length > 0 ? shuffledHints : deck.hints,
+        } as Deck;
+
         const basePayload = {
             phase,
             roomState: RoomState.InGame, // Add roomState to indicate we're in game
             round: currentRound, // Add current round
             deck: {
-                ...deck,
+                ...deckWithShuffledHints,
                 cards: transformedCards,
             },
             discardedCards,
@@ -361,8 +368,24 @@ export class Room {
             roomCode: this.code,
         });
 
+        // Shuffle hints per game and persist order in Redis
+        const shuffledHints = [...deck.hints];
+        for (let i = shuffledHints.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const temp = shuffledHints[i];
+            shuffledHints[i] = shuffledHints[j];
+            shuffledHints[j] = temp;
+        }
+        await gameRoomService.setShuffledHints(this.code, shuffledHints);
+
+        const deckForGame = { ...deck, hints: shuffledHints } as Deck;
+
         // Send game data to all players
-        const gameStartedData = this.getInGameState(gameMasterUsername, deck, gameMasterSocketId);
+        const gameStartedData = this.getInGameState(
+            gameMasterUsername,
+            deckForGame,
+            gameMasterSocketId
+        );
         this.logger.debug('Broadcasting GAME_STARTED with data', {
             gameStartedData,
             roomCode: this.code,

@@ -383,6 +383,27 @@ export class GameRoomPersistence {
         return Number(count);
     }
 
+    public async setShuffledHints(
+        roomCode: string,
+        hints: Array<{ hint1: string; hint2: string }>
+    ): Promise<void> {
+        const key = this.generateGameInfoKey(roomCode);
+        await redis.hset(key, 'shuffledHints', JSON.stringify(hints));
+    }
+
+    public async getShuffledHints(
+        roomCode: string
+    ): Promise<Array<{ hint1: string; hint2: string }> | null> {
+        const key = this.generateGameInfoKey(roomCode);
+        const raw = await redis.hget(key, 'shuffledHints');
+        if (!raw) return null;
+        try {
+            return JSON.parse(raw);
+        } catch {
+            return null;
+        }
+    }
+
     public async generateSecretCardId(roomCode: string): Promise<string> {
         const key = this.generateGameInfoKey(roomCode);
         const secretCardId = this.generateRandomIdx();
@@ -564,7 +585,11 @@ export class GameRoomPersistence {
         const key = this.generateGameInfoKey(roomCode);
 
         // Clear selected hints and reset hint index
-        await redis.hset(key, ['selectedHints', JSON.stringify([]), 'currentHintIndex', 0]);
+        await redis.hset(key, [
+            'selectedHints', JSON.stringify([]),
+            'currentHintIndex', 0,
+            'shuffledHints', JSON.stringify([])
+        ]);
 
         this.logger.debug(`Cleared hints for room [roomCode=${roomCode}]`);
     }
