@@ -26,6 +26,18 @@ export class DeckPersistence {
         return this.mapRowToDeck(row);
     }
 
+    public static async isDefaultDeck(id: number): Promise<boolean> {
+        const db = PostgresDatabaseManager.getInstance();
+        const result = await db.query(
+            'SELECT is_default FROM decks WHERE id = $1',
+            [id]
+        );
+        if (result.rows.length === 0) {
+            throw new InvalidDeckException();
+        }
+        return Boolean(result.rows[0].is_default);
+    }
+
     public static async getAllDecks(): Promise<Deck[]> {
         const db = PostgresDatabaseManager.getInstance();
         const result = await db.query(

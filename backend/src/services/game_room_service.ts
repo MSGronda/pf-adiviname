@@ -188,7 +188,30 @@ export class GameRoomService {
     }
 
     public async changeDeckId(roomCode: string, deckId: string): Promise<void> {
-        return await gameRoomPersistence.changeDeckId(roomCode, deckId);
+        // Remove previous non-default deck from Redis if present
+        const previousDeckId = await this.getDeckId(roomCode);
+        if (previousDeckId) {
+            try {
+                const wasDefault = await DeckService.isDefaultDeck(previousDeckId);
+                if (!wasDefault) {
+                    await DeckService.removeDeckFromRedis(previousDeckId);
+                }
+            } catch (error) {
+                this.logger.warn('Failed to verify previous deck default status during deck change', {
+                    roomCode,
+                    previousDeckId,
+                    error: error instanceof Error ? error.message : String(error),
+                });
+            }
+        }
+
+        // Persist new deck id in room meta
+        await gameRoomPersistence.changeDeckId(roomCode, deckId);
+
+        // Cache new deck in Redis for fast access during the room
+        const newDeckNumericId = Number(deckId);
+        const newDeck = await DeckService.getDeck(newDeckNumericId);
+        await DeckService.storeDeckInRedis(newDeck);
     }
 
     public async voteCard(
@@ -224,7 +247,19 @@ export class GameRoomService {
         // Get deck ID before deleting room to clean up Redis
         const deckId = await this.getDeckId(roomCode);
         if (deckId) {
-            await DeckService.removeDeckFromRedis(deckId);
+            try {
+                const isDefault = await DeckService.isDefaultDeck(deckId);
+                if (!isDefault) {
+                    await DeckService.removeDeckFromRedis(deckId);
+                }
+            } catch (error) {
+                // If we cannot verify default status, do not remove to avoid deleting default decks
+                this.logger.warn('Failed to verify deck default status during room cleanup', {
+                    roomCode,
+                    deckId,
+                    error: error instanceof Error ? error.message : String(error),
+                });
+            }
         }
         
         await gameRoomPersistence.deleteRoom(roomCode);

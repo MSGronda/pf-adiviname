@@ -88,6 +88,7 @@ Format each entity as:
 **Entity:** [Entity Name] **Type:** [Brief Type Description]
 
 Requirements:
+- The language used must be Spanish.
 - Each entity should be on its own line
 - Use only the entity name (e.g., "Batman", "Gotham City", "Batmobile")
 - Ensure all 16 entities are unique and clearly fit the theme

@@ -80,6 +80,17 @@ export class DeckService {
         return await DeckPersistence.removeDeckFromRedis(id);
     }
 
+    public static async isDefaultDeck(id: number): Promise<boolean> {
+        return await DeckPersistence.isDefaultDeck(id);
+    }
+
+    public static async preloadDefaultDecksToRedis(): Promise<void> {
+        const defaultDecks = await DeckPersistence.getDefaultDecks();
+        for (const deck of defaultDecks) {
+            await DeckPersistence.storeDeckInRedis(deck);
+        }
+    }
+
     private static parseCards(content: string): string[] {
         // Parse the generated content to extract cards
         const lines = content.split('\n').filter(line => line.trim().length > 0);

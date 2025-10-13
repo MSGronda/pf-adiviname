@@ -9,6 +9,7 @@ import { googleAuthController } from './controllers/google_auth_controller';
 import Environment from './environment/environment';
 import ExceptionHandlerMiddleware from './middlewares/exception_handler_middleware';
 import { DeckPersistence } from './persistence/deck_persistence';
+import { DeckService } from './services/deck_service';
 import { deckController } from './controllers/deck_controller';
 
 class App {
@@ -19,10 +20,19 @@ class App {
         this.setConfig();
         this.setRoutes();
 
-        // Initialize default decks asynchronously to avoid blocking
-        DeckPersistence.initializeDefaultDecks().catch(error => {
-            console.error('Failed to initialize default decks:', error);
-        });
+        // Initialize default decks in Postgres (if missing) and warm Redis cache
+        (async () => {
+            try {
+                await DeckPersistence.initializeDefaultDecks();
+            } catch (error) {
+                console.error('Failed to initialize default decks:', error);
+            }
+            try {
+                await DeckService.preloadDefaultDecksToRedis();
+            } catch (error) {
+                console.error('Failed to preload default decks into Redis:', error);
+            }
+        })();
     }
 
     public getApp() {
