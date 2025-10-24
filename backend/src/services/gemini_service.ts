@@ -88,7 +88,7 @@ Format each entity as:
 **Entity:** [Entity Name] **Type:** [Brief Type Description]
 
 Requirements:
-- The language used must be Spanish.
+- The language used must only be Spanish.
 - Each entity should be on its own line
 - Use only the entity name (e.g., "Batman", "Gotham City", "Batmobile")
 - Ensure all 16 entities are unique and clearly fit the theme
@@ -104,6 +104,7 @@ Format each entity as:
 **Entity:** [Entity Name] **Type:** [Brief Type Description]
 
 Requirements:
+- The language used must only be Spanish.
 - Each entity should be on its own line
 - Use only the entity name (e.g., "Batman", "Gotham City", "Batmobile")
 - Ensure all 16 entities are unique and clearly fit the theme
@@ -146,6 +147,7 @@ Format each hint pair as:
 hint1-hint2
 
 Requirements:
+- The language used must only be Spanish.
 - Each hint pair should be on its own line
 - Use the format: word1-word2 (e.g., "hot-cold", "day-night", "big-small")
 - Hints should be opposing concepts that help players guess cards
