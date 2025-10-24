@@ -40,7 +40,7 @@ export class DeckService {
         // Create temporary deck with unique ID (not stored in Redis, just returned)
         const tempDeck: Deck = {
             id: parseInt(uuidv4().replace(/-/g, '').substring(0, 8), 16), // Generate unique temporary ID
-            title: `${theme} Deck`,
+            title: `${theme}`,
             theme: theme,
             cards: cards,
             hints: hints
