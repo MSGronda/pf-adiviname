@@ -380,8 +380,6 @@ export class WebSocketHandler {
 
         // Notify clients of the new deck, and refresh lobby state so UI reflects it
         room.broadcast(WSEvents.DECK_CHANGED, { deck: deck });
-        socket.emit(WSEvents.LOBBY_STATE, await room.getLobbyState());
-        room.broadcast(WSEvents.LOBBY_STATE, await room.getLobbyState(), socket);
     } 
 
 
