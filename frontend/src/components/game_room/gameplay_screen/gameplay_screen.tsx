@@ -86,7 +86,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
     const [unreadMessageCount, setUnreadMessageCount] = useState(0);
     const [showChatNotification, setShowChatNotification] = useState(false);
     const [lastMessagePreview, setLastMessagePreview] = useState<string>('');
-    
+
     const handleMobileTabChange = (tab: string | null) => {
         if (tab) setMobileActiveTab(tab);
     };
@@ -408,7 +408,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                         quorum={gameState.quorum}
                         deck={gameState.deck}
                         round={gameState.round}
-                        onNextRound={() => {}}
+                        onNextRound={() => { }}
                     />
                 );
 
@@ -520,10 +520,10 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                     }}
                 >
                     <IconMessageCircle size="1rem" />
-                    <Text 
-                        size="sm" 
-                        style={{ 
-                            flex: 1, 
+                    <Text
+                        size="sm"
+                        style={{
+                            flex: 1,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -578,7 +578,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
 
                     {/* Top: Round info (moved from panel) */}
                     <div className={styles.top_bar}>
-                        {5 - gameState.round !== 0 &&                        
+                        {5 - gameState.round !== 0 &&
                             <Paper shadow="sm" p="md" radius="md" withBorder bg="#ffece8">
                                 <Stack gap={10}>
                                     <Text fw={700} size="lg">
@@ -625,11 +625,11 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                             header: styles.drawer_header,
                         }}
                     >
-                        <Box style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                            <Box style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+                        <Box style={{ display: 'flex', flexDirection: 'column', height: '90dvh', overflow: 'hidden' }}>
+                            <Box style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
                                 <Chat nickname={nickname} />
                             </Box>
-                            <Stack mt="md">
+                            <Stack mt="md" style={{ flexShrink: 0 }}>
                                 <Button
                                     variant="outline"
                                     color="blue"
@@ -656,7 +656,7 @@ const GameplayScreen: React.FC<gameplayProps> = ({
             ) : (
                 <Flex gap="md" style={{ height: '100%', overflow: 'hidden' }}>
                     {/* LEFT COLUMN */}
-                    <Flex w={350} direction="column" justify="space-between" p="md" bg="#ffece8" style={{ height: '100%', overflow: 'hidden' }}>
+                    <Flex w={350} direction="column" p="md" bg="#ffece8" style={{ height: '100%', overflow: 'hidden' }}>
                         {/* Top section */}
                         <Stack gap="md">
                             {/* ROUND COUNTER - Show when not in final round */}
@@ -681,7 +681,9 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                             )}
                         </Stack>
 
-                        <Chat nickname={nickname} />
+                        <Box style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
+                            <Chat nickname={nickname} />
+                        </Box>
 
                         {/* Bottom section */}
                         <Stack>
@@ -796,10 +798,10 @@ const GameplayScreen: React.FC<gameplayProps> = ({
                                                 )}
                                                 {gameState.gameMaster?.nickname ===
                                                     player.nickname && (
-                                                    <Text size="xs" c="green" fw={500}>
-                                                        Game Master
-                                                    </Text>
-                                                )}
+                                                        <Text size="xs" c="green" fw={500}>
+                                                            Game Master
+                                                        </Text>
+                                                    )}
                                             </Group>
                                         </Group>
                                     </Paper>
