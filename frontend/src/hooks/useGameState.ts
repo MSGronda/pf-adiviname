@@ -33,18 +33,19 @@ export interface GameState {
     gameResult: 'win' | 'loss' | null;
 }
 
-export const useGameState = (nickname: string) => {
+export const useGameState = (initialNickname: string) => {
     const socket = useSocket();
 
     // Reduce console logs to avoid spam
     const logOnce = useRef(false);
     if (!logOnce.current) {
-        console.log('useGameState: Hook initialized with nickname:', nickname);
+        console.log('useGameState: Hook initialized with nickname:', initialNickname);
         console.log('useGameState: Socket available:', !!socket);
         console.log('useGameState: Socket connected:', socket?.connected);
         logOnce.current = true;
     }
 
+    const [nickname, setNickname] = useState(initialNickname);
     const [gameState, setGameState] = useState<GameState>({
         phase: GamePhases.WaitingForHint,
         round: 1,
@@ -275,6 +276,10 @@ export const useGameState = (nickname: string) => {
         console.log('useGameState: GAME_STATE - round:', data.round);
         console.log('useGameState: GAME_STATE - selectedHint:', data.selectedHint);
         console.log('useGameState: GAME_STATE - selectedHints:', data.selectedHints);
+        // Update nickname if present in payload
+        if (data.nickname && data.nickname !== nickname) {
+            setNickname(data.nickname);
+        }
         setGameState(prev => ({
             ...prev,
             roomState: data.roomState || 'in_game', // Use roomState from backend
@@ -291,7 +296,7 @@ export const useGameState = (nickname: string) => {
             gameMaster: data.gameMaster || prev.gameMaster,
             isGameMaster: data.gameMaster?.nickname === data.nickname,
         }));
-    }, []);
+    }, [nickname]);
 
     // Game actions
     const selectHint = useCallback(
@@ -425,5 +430,7 @@ export const useGameState = (nickname: string) => {
             );
             return gameState.deck?.hints[roundIndex] || null;
         },
+        nickname,
+        setNickname,
     };
 };

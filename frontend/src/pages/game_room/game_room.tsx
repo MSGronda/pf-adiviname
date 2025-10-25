@@ -33,6 +33,8 @@ const GameRoom: React.FC = () => {
         voteCard,
         getCurrentHint,
         getCurrentHintPair,
+        nickname: gameStateNickname,
+        setNickname: setGameStateNickname,
     } = useGameState(nickname);
 
     // Usar roomState del backend en lugar de estado local
@@ -130,6 +132,7 @@ const GameRoom: React.FC = () => {
             
             if (currentUser) {
                 setNickname(currentUser.nickname);
+                setGameStateNickname(currentUser.nickname); // Sync to hook
             }
         });
 
@@ -173,6 +176,14 @@ const GameRoom: React.FC = () => {
             navigate('/');
         })
 
+        // Listen for GAME_STATE event to update nickname after reconnect
+        socket.on(WSEvents.GAME_STATE, data => {
+            if (data.nickname) {
+                setNickname(data.nickname);
+                setGameStateNickname(data.nickname); // Sync to hook
+            }
+        });
+
         return () => {
             socket.off(WSEvents.LOBBY_STATE);
             socket.off(WSEvents.USER_JOINED);
@@ -181,8 +192,9 @@ const GameRoom: React.FC = () => {
             socket.off(WSEvents.RECONNECTED);
             socket.off(WSEvents.GAME_ERROR);
             socket.off(WSEvents.ROOM_CLOSED);
+            socket.off(WSEvents.GAME_STATE);
         };
-    }, [navigate, socket]);
+    }, [navigate, socket, setGameStateNickname]);
 
     const handleStartGame = () => {
         startGame(
@@ -238,7 +250,7 @@ const GameRoom: React.FC = () => {
             case 'playing':
                 return (
                     <GameplayScreen
-                        nickname={nickname}
+                        nickname={gameStateNickname}
                         onPlayAgain={handlePlayAgain}
                         gameState={gameHookState}
                         isConnected={isConnected}
